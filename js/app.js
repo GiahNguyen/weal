@@ -232,3 +232,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   }
   rerender();
 });
+
+// Mobile Safari (and others) can restore a page from bfcache — an in-memory
+// snapshot from before it was backgrounded — instead of reloading it when
+// you switch back to the tab. That skips the network entirely, so it can
+// show a frozen, possibly broken-looking DOM/JS state from before a deploy
+// (a stale layout mixed with fresh CSS, etc.) with no way for the user to
+// tell it's stale short of a manual reload. Forcing a real reload here
+// guarantees you always land on what's actually deployed.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
