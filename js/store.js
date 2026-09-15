@@ -328,8 +328,20 @@ class Store {
     this.data.budgets[mKey][categoryId] = amount;
     this.save();
   }
+  // Falls back to the closest earlier month that has an explicit value for
+  // this category, so a projected amount carries forward until you actually
+  // change it, rather than resetting to 0 every new month. Only read-side —
+  // nothing gets written until setBudget() is called, so a month you never
+  // touch stays empty in storage and a later edit only affects that one
+  // month onward, not the history before it.
   getBudget(mKey, categoryId) {
-    return this.data.budgets[mKey]?.[categoryId] ?? 0;
+    const explicit = this.data.budgets[mKey]?.[categoryId];
+    if (explicit !== undefined) return explicit;
+    const priorKeys = Object.keys(this.data.budgets)
+      .filter((k) => k < mKey && this.data.budgets[k][categoryId] !== undefined)
+      .sort();
+    if (priorKeys.length) return this.data.budgets[priorKeys[priorKeys.length - 1]][categoryId];
+    return 0;
   }
 
   // ---- savings goals ----
