@@ -358,11 +358,44 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outl
 .cal-item-amt { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .cal-item-paid { opacity: 0.55; text-decoration: line-through; }
 
+.mobile-nav { display: none; }
+
 @media (max-width: 760px) {
   .app { flex-direction: column; }
-  .sidebar { width: 100%; flex-direction: row; overflow-x: auto; padding: 10px; }
-  .brand { display: none; }
-  .sidebar-footer { display: none; }
+  .sidebar { display: none; }
   .view { padding: 16px; }
   .topbar { padding: 12px 16px; }
+  .main { padding-bottom: 78px; }
+  .fab { bottom: 86px; }
+
+  .mobile-nav {
+    display: flex;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
+    background: var(--surface-1); border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    justify-content: space-around;
+  }
+  .mobile-nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    background: none; border: none; color: var(--text-muted); cursor: pointer;
+    font-size: 10.5px; padding: 4px 6px; border-radius: 10px; flex: 1; min-width: 0;
+  }
+  .mobile-nav-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .mobile-nav-item.active { color: var(--blue); }
 }
+
+.sheet-backdrop { align-items: flex-end; z-index: 200; }
+.sheet {
+  background: var(--card); width: 100%; border-radius: 18px 18px 0 0;
+  padding: 10px 10px calc(14px + env(safe-area-inset-bottom));
+  max-height: 75vh; overflow-y: auto; box-shadow: var(--shadow);
+}
+.sheet-handle { width: 36px; height: 4px; border-radius: 2px; background: var(--grid); margin: 4px auto 10px; }
+.sheet-list { display: flex; flex-direction: column; }
+.sheet-item {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 12px 10px; border-radius: 10px; border: none; background: none; color: var(--text-primary);
+  font-size: 14px; cursor: pointer;
+}
+.sheet-item:hover { background: var(--plane); }
+.sheet-item.active { color: var(--blue); font-weight: 600; background: color-mix(in srgb, var(--blue) 10%, transparent); }

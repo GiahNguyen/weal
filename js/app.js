@@ -30,6 +30,8 @@ const VIEWS = {
   settings: { label: "Settings", icon: "Settings", mod: settings, needsMonth: false },
 };
 
+const PRIMARY_MOBILE_KEYS = ["dashboard", "transactions", "budget", "accounts"];
+
 const state = { route: "dashboard", mKey: monthKey(new Date()) };
 
 const savedToast = el("div", { class: "saved-toast" }, "✓ Saved");
@@ -83,6 +85,49 @@ function buildMonthPicker() {
   return wrap;
 }
 
+// The remaining views, reachable on mobile via the "More" sheet rather than
+// the primary bottom-nav tabs (there's no room for all 12 views in a bottom
+// bar — see PRIMARY_MOBILE_KEYS).
+function openMoreSheet() {
+  const moreKeys = Object.keys(VIEWS).filter((k) => !PRIMARY_MOBILE_KEYS.includes(k));
+  const backdrop = el("div", { class: "modal-backdrop sheet-backdrop" });
+  const list = el("div", { class: "sheet-list" }, moreKeys.map((key) => {
+    const v = VIEWS[key];
+    return el("button", {
+      type: "button",
+      class: `sheet-item${state.route === key ? " active" : ""}`,
+      onclick: () => { state.route = key; backdrop.remove(); rerender(); },
+    }, [icon(v.icon, { size: 18 }), el("span", {}, v.label)]);
+  }));
+  const sheet = el("div", { class: "sheet" }, [el("div", { class: "sheet-handle" }), list]);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.remove(); });
+  backdrop.appendChild(sheet);
+  document.body.appendChild(backdrop);
+}
+
+// A fixed bottom tab bar for mobile, replacing the old horizontal-scrolling
+// sidebar strip — that required scrolling to reach most tabs, and rebuilding
+// the shell on every route change reset its scroll position back to the
+// start, so a tab you'd scrolled to would "jump back" after you tapped it.
+// A short, non-scrolling bar sidesteps both problems at once.
+function buildMobileNav() {
+  const isMoreActive = !PRIMARY_MOBILE_KEYS.includes(state.route);
+  const items = PRIMARY_MOBILE_KEYS.map((key) => {
+    const v = VIEWS[key];
+    return el("button", {
+      type: "button",
+      class: `mobile-nav-item${state.route === key ? " active" : ""}`,
+      onclick: () => { state.route = key; rerender(); },
+    }, [icon(v.icon, { size: 20 }), el("span", {}, v.label)]);
+  });
+  items.push(el("button", {
+    type: "button",
+    class: `mobile-nav-item${isMoreActive ? " active" : ""}`,
+    onclick: openMoreSheet,
+  }, [icon("MoreHorizontal", { size: 20 }), el("span", {}, "More")]));
+  return el("div", { class: "mobile-nav" }, items);
+}
+
 function buildShell() {
   applyTheme();
   const currentTheme = localStorage.getItem("theme") || "system";
@@ -121,7 +166,7 @@ function buildShell() {
 
   const viewRoot = el("div", { class: "view", id: "view-root" });
   const main = el("div", { class: "main" }, [topbar, viewRoot]);
-  return el("div", { class: "app" }, [sidebar, main]);
+  return el("div", { class: "app" }, [sidebar, main, buildMobileNav()]);
 }
 
 function badgeLabel(s) {
