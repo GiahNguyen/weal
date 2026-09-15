@@ -71,7 +71,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body { height: 100%; overflow-x: hidden; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -151,9 +151,15 @@ body {
 .view { padding: 24px 28px 100px; flex: 1; }
 
 .grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; }
 .grid-4 { grid-template-columns: repeat(4, 1fr); }
 .grid-2 { grid-template-columns: 2fr 1fr; }
 @media (max-width: 1000px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
+/* Two stat tiles still don't leave enough room for a currency value next to
+   its icon on phone-width screens (icon + padding alone eats most of a
+   ~170px column) — stack to one per row instead of letting the value text
+   force the tile wider than the viewport. */
+@media (max-width: 600px) { .grid-4 { grid-template-columns: 1fr; } }
 
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
@@ -161,8 +167,9 @@ body {
 }
 .card h3 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
 
-.stat-tile { display: flex; align-items: flex-start; gap: 12px; }
-.stat-tile .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat-tile { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.stat-tile > div:last-child { min-width: 0; }
+.stat-tile .value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-tile .label { color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
 .stat-tile.up .value { color: var(--success-text); }
 .stat-tile.down .value { color: var(--red); }
