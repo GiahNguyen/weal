@@ -12,6 +12,7 @@ import * as savings from "./views/savings.js";
 import * as couples from "./views/couples.js";
 import * as reports from "./views/reports.js";
 import * as settings from "./views/settings.js";
+import * as notes from "./views/notes.js";
 import { openTransactionModal } from "./views/transactionForm.js";
 
 const VIEWS = {
@@ -25,6 +26,7 @@ const VIEWS = {
   savings: { label: "Savings Goals", icon: "PiggyBank", mod: savings, needsMonth: false },
   couples: { label: "Split", icon: "Users", mod: couples, needsMonth: true },
   reports: { label: "Reports", icon: "BarChart3", mod: reports, needsMonth: true },
+  notes: { label: "Bug Notes", icon: "Bug", mod: notes, needsMonth: false },
   settings: { label: "Settings", icon: "Settings", mod: settings, needsMonth: false },
 };
 
@@ -97,7 +99,7 @@ function buildShell() {
   ));
 
   const sidebar = el("div", { class: "sidebar" }, [
-    el("div", { class: "brand" }, [wealLogo(20), el("span", { class: "brand-accent" }, "Weal")]),
+    el("div", { class: "brand" }, [wealLogo(20), el("span", { class: "brand-accent" }, "Weal"), el("span", { class: "beta-badge" }, "Beta")]),
     ...Object.entries(VIEWS).map(([key, v]) =>
       el("a", { class: `nav-link${state.route === key ? " active" : ""}`, "data-route": key }, [
         icon(v.icon, { size: 17 }), el("span", {}, v.label),

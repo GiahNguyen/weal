@@ -73,6 +73,7 @@ function defaultData() {
     budgets: {},
     savingsGoals: [],
     generatedRecurring: [],
+    bugNotes: [],
   };
 }
 
@@ -343,6 +344,21 @@ class Store {
   }
   deleteSavingsGoal(id) {
     this.data.savingsGoals = this.data.savingsGoals.filter((g) => g.id !== id);
+    this.save();
+  }
+
+  // ---- bug/issue notes (beta feedback log) ----
+  addBugNote({ text, type }) {
+    this.data.bugNotes.push({ id: uid(), text, type: type || "bug", resolved: false, createdAt: Date.now() });
+    this.save();
+  }
+  updateBugNote(id, patch) {
+    const n = this.data.bugNotes.find((n) => n.id === id);
+    if (n) Object.assign(n, patch);
+    this.save();
+  }
+  deleteBugNote(id) {
+    this.data.bugNotes = this.data.bugNotes.filter((n) => n.id !== id);
     this.save();
   }
 
