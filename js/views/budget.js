@@ -117,44 +117,45 @@ export function render(container, ctx) {
   }
 }
 
-// How much of this month's paycheck is left unassigned once every category's
-// projected amount is accounted for — i.e. total income actually received
-// minus total planned spending/savings/debt payments (not actuals; this is
-// about whether the plan fits the paycheck, not how spending is tracking
-// against it, which the group cards below already cover).
+// How much room is left in the plan itself — total projected income (the
+// targets set on Income categories below, not what's actually been
+// deposited yet) minus everything projected to go out across Expenses,
+// Bills, Debt Payments, and Savings & Investments. This is about whether
+// the budget as planned fits the income as planned; how actual spending is
+// tracking against it is what the group cards below are for.
 function bufferCard(mKey, symbol) {
-  const totals = store.totalsForMonth(mKey);
-  const paycheck = totals.income || 0;
-  const projected = ["expense", "bill", "debt", "saving"].reduce((sum, key) => {
+  const projectedFor = (key) => {
     const cats = store.data.categories.filter((c) => c.group === key);
-    return sum + cats.reduce((s, c) => s + (Number(store.getBudget(mKey, c.id)) || 0), 0);
-  }, 0);
-  const buffer = paycheck - projected;
-  const pctAllocated = paycheck > 0 ? Math.min(100, (projected / paycheck) * 100) : 0;
+    return cats.reduce((s, c) => s + (Number(store.getBudget(mKey, c.id)) || 0), 0);
+  };
+  const projectedIncome = projectedFor("income");
+  const budgeted = ["expense", "bill", "debt", "saving"].reduce((sum, key) => sum + projectedFor(key), 0);
+  const buffer = projectedIncome - budgeted;
+  const pctAllocated = projectedIncome > 0 ? Math.min(100, (budgeted / projectedIncome) * 100) : 0;
   const tone = buffer >= 0 ? "good" : "bad";
 
   return el("div", { class: "card", style: "margin-bottom:16px" }, [
     el("h3", {}, "Buffer"),
     el("div", { class: "hero-banner", style: "margin:0 0 16px" },
       buffer >= 0
-        ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(buffer, symbol)), " left of your paycheck after this month's budget"]
-        : ["You've budgeted ", el("span", { class: "amt tone-bad" }, formatCurrency(Math.abs(buffer), symbol)), " more than your paycheck this month"]
+        ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(buffer, symbol)), " left to budget from your projected income"]
+        : ["You've budgeted ", el("span", { class: "amt tone-bad" }, formatCurrency(Math.abs(buffer), symbol)), " more than your projected income"]
     ),
     el("div", { class: "grid grid-3" }, [
-      statTile("Paycheck", paycheck, symbol, "Wallet", "good"),
-      statTile("Budgeted", projected, symbol, "ClipboardList", "violet"),
+      statTile("Projected Income", projectedIncome, symbol, "Wallet", "good"),
+      statTile("Budgeted", budgeted, symbol, "ClipboardList", "violet"),
       statTile("Buffer", buffer, symbol, "PiggyBank", tone),
     ]),
     el("div", { class: "meter", style: "margin-top:14px" }, [
       el("div", { class: "meter-head" }, [
-        el("span", {}, "Budgeted vs. Paycheck"),
+        el("span", {}, "Budgeted vs. Projected Income"),
         el("span", {}, `${pctAllocated.toFixed(0)}%`),
       ]),
       el("div", { class: "meter-track" }, [
         el("div", { class: `meter-fill ${buffer < 0 ? "over" : ""}`, style: `width:${pctAllocated}%` }),
       ]),
     ]),
-    el("p", { class: "hint" }, paycheck ? "" : "Add income transactions this month to see your buffer."),
+    el("p", { class: "hint" }, projectedIncome ? "" : "Set a projected amount on your income categories below to see your buffer."),
   ]);
 }
 
