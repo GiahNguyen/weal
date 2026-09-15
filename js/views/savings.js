@@ -22,7 +22,10 @@ export function render(container, ctx) {
               el("div", { class: "row-icon" }, [icon("Target", { size: 16 })]),
               el("strong", {}, g.name),
             ]),
-            el("button", { class: "btn btn-sm btn-danger", onclick: () => { store.deleteSavingsGoal(g.id); draw(); } }, [icon("Trash2", { size: 14 })]),
+            el("div", { style: "display:flex;gap:4px" }, [
+              el("button", { class: "btn btn-sm", onclick: () => openForm(g) }, [icon("Pencil", { size: 14 })]),
+              el("button", { class: "btn btn-sm btn-danger", onclick: () => { store.deleteSavingsGoal(g.id); draw(); } }, [icon("Trash2", { size: 14 })]),
+            ]),
           ]),
           el("div", { class: "meter", style: "margin-top:10px" }, [
             el("div", { class: "meter-head" }, [
@@ -47,28 +50,31 @@ export function render(container, ctx) {
     });
   }
 
-  function openForm() {
+  function openForm(goal = null) {
+    const isEdit = !!goal;
     const backdrop = el("div", { class: "modal-backdrop" });
     const formId = "goal-form-" + uid();
     const form = el("form", { id: formId }, [
-      el("div", {}, [el("label", {}, "Goal Name"), el("input", { type: "text", name: "name", required: true })]),
+      el("div", {}, [el("label", {}, "Goal Name"), el("input", { type: "text", name: "name", required: true, value: goal?.name || "" })]),
       el("div", { class: "form-grid", style: "margin-top:12px" }, [
-        el("div", {}, [el("label", {}, "Target Amount"), el("input", { type: "number", step: "0.01", name: "target", required: true })]),
-        el("div", {}, [el("label", {}, "Already Saved"), el("input", { type: "number", step: "0.01", name: "saved", value: "0" })]),
+        el("div", {}, [el("label", {}, "Target Amount"), el("input", { type: "number", step: "0.01", name: "target", required: true, value: goal ? goal.target : "" })]),
+        el("div", {}, [el("label", {}, "Already Saved"), el("input", { type: "number", step: "0.01", name: "saved", value: goal ? goal.saved : "0" })]),
       ]),
-      el("div", { style: "margin-top:12px" }, [el("label", {}, "Target Date (optional)"), el("input", { type: "date", name: "targetDate" })]),
+      el("div", { style: "margin-top:12px" }, [el("label", {}, "Target Date (optional)"), el("input", { type: "date", name: "targetDate", value: goal?.targetDate || "" })]),
     ]);
     const modal = el("div", { class: "modal" }, [
-      el("h2", {}, "Add Savings Goal"), form,
+      el("h2", {}, isEdit ? "Edit Savings Goal" : "Add Savings Goal"), form,
       el("div", { class: "modal-actions" }, [
         el("button", { type: "button", class: "btn", onclick: () => backdrop.remove() }, "Cancel"),
-        el("button", { type: "submit", class: "btn btn-primary", form: formId }, "Add"),
+        el("button", { type: "submit", class: "btn btn-primary", form: formId }, isEdit ? "Save" : "Add"),
       ]),
     ]);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(form);
-      store.addSavingsGoal({ name: fd.get("name"), target: parseFloat(fd.get("target")) || 0, saved: parseFloat(fd.get("saved")) || 0, targetDate: fd.get("targetDate") });
+      const patch = { name: fd.get("name"), target: parseFloat(fd.get("target")) || 0, saved: parseFloat(fd.get("saved")) || 0, targetDate: fd.get("targetDate") };
+      if (isEdit) store.updateSavingsGoal(goal.id, patch);
+      else store.addSavingsGoal(patch);
       backdrop.remove();
       draw();
     });
