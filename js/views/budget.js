@@ -22,6 +22,8 @@ export function render(container, ctx) {
     const income = totals.income || 0;
     const { needPct, wantPct, savePct } = store.data.settings;
 
+    wrap.appendChild(bufferCard(mKey, symbol));
+
     wrap.appendChild(
       el("div", { class: "card" }, [
         el("h3", {}, "50 / 30 / 20 Snapshot"),
@@ -113,6 +115,57 @@ export function render(container, ctx) {
       el("div", { style: "display:flex;gap:8px;padding:0 20px 16px" }, [nameInput, addBtn]),
     ]);
   }
+}
+
+// How much of this month's paycheck is left unassigned once every category's
+// projected amount is accounted for — i.e. total income actually received
+// minus total planned spending/savings/debt payments (not actuals; this is
+// about whether the plan fits the paycheck, not how spending is tracking
+// against it, which the group cards below already cover).
+function bufferCard(mKey, symbol) {
+  const totals = store.totalsForMonth(mKey);
+  const paycheck = totals.income || 0;
+  const projected = ["expense", "bill", "debt", "saving"].reduce((sum, key) => {
+    const cats = store.data.categories.filter((c) => c.group === key);
+    return sum + cats.reduce((s, c) => s + (Number(store.getBudget(mKey, c.id)) || 0), 0);
+  }, 0);
+  const buffer = paycheck - projected;
+  const pctAllocated = paycheck > 0 ? Math.min(100, (projected / paycheck) * 100) : 0;
+  const tone = buffer >= 0 ? "good" : "bad";
+
+  return el("div", { class: "card", style: "margin-bottom:16px" }, [
+    el("h3", {}, "Buffer"),
+    el("div", { class: "hero-banner", style: "margin:0 0 16px" },
+      buffer >= 0
+        ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(buffer, symbol)), " left of your paycheck after this month's budget"]
+        : ["You've budgeted ", el("span", { class: "amt tone-bad" }, formatCurrency(Math.abs(buffer), symbol)), " more than your paycheck this month"]
+    ),
+    el("div", { class: "grid grid-3" }, [
+      statTile("Paycheck", paycheck, symbol, "Wallet", "good"),
+      statTile("Budgeted", projected, symbol, "ClipboardList", "violet"),
+      statTile("Buffer", buffer, symbol, "PiggyBank", tone),
+    ]),
+    el("div", { class: "meter", style: "margin-top:14px" }, [
+      el("div", { class: "meter-head" }, [
+        el("span", {}, "Budgeted vs. Paycheck"),
+        el("span", {}, `${pctAllocated.toFixed(0)}%`),
+      ]),
+      el("div", { class: "meter-track" }, [
+        el("div", { class: `meter-fill ${buffer < 0 ? "over" : ""}`, style: `width:${pctAllocated}%` }),
+      ]),
+    ]),
+    el("p", { class: "hint" }, paycheck ? "" : "Add income transactions this month to see your buffer."),
+  ]);
+}
+
+function statTile(label, value, symbol, iconName, tone) {
+  return el("div", { class: "card stat-tile" }, [
+    el("div", { class: `stat-icon tone-${tone}` }, [icon(iconName, { size: 18 })]),
+    el("div", {}, [
+      el("div", { class: "value" }, formatCurrency(value, symbol)),
+      el("div", { class: "label" }, label),
+    ]),
+  ]);
 }
 
 function meter(label, actual, target, symbol) {

@@ -153,13 +153,14 @@ body {
 .grid { display: grid; gap: 16px; }
 .grid > * { min-width: 0; }
 .grid-4 { grid-template-columns: repeat(4, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
 .grid-2 { grid-template-columns: 2fr 1fr; }
 @media (max-width: 1000px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } .grid-2 { grid-template-columns: 1fr; } }
-/* Two stat tiles still don't leave enough room for a currency value next to
-   its icon on phone-width screens (icon + padding alone eats most of a
-   ~170px column) — stack to one per row instead of letting the value text
-   force the tile wider than the viewport. */
-@media (max-width: 600px) { .grid-4 { grid-template-columns: 1fr; } }
+/* Two (or three) stat tiles still don't leave enough room for a currency
+   value next to its icon on phone-width screens (icon + padding alone eats
+   most of a ~170px column) — stack to one per row instead of letting the
+   value text force the tile wider than the viewport. */
+@media (max-width: 600px) { .grid-4, .grid-3 { grid-template-columns: 1fr; } }
 
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
