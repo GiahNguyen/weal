@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+dist/
+.dev.vars
+.DS_Store
+Thumbs.db
+
+# Real financial data / generated exports — not source, shouldn't be committed
+*.csv
+test/screenshots*/
+test/*.png

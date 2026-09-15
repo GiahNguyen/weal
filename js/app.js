@@ -1,0 +1,187 @@
+import { store } from "./store.js";
+import { el, monthKey, monthLabel, addMonths, wireDropdownToggle, icon, wealLogo } from "./utils.js";
+import * as sync from "./sync.js";
+import * as dashboard from "./views/dashboard.js";
+import * as transactions from "./views/transactions.js";
+import * as recurring from "./views/recurring.js";
+import * as budget from "./views/budget.js";
+import * as calendarView from "./views/calendar.js";
+import * as annual from "./views/annual.js";
+import * as accounts from "./views/accounts.js";
+import * as savings from "./views/savings.js";
+import * as couples from "./views/couples.js";
+import * as reports from "./views/reports.js";
+import * as settings from "./views/settings.js";
+import { openTransactionModal } from "./views/transactionForm.js";
+
+const VIEWS = {
+  dashboard: { label: "Dashboard", icon: "LayoutDashboard", mod: dashboard, needsMonth: true },
+  transactions: { label: "Transactions", icon: "ArrowLeftRight", mod: transactions, needsMonth: true },
+  budget: { label: "Budget", icon: "Target", mod: budget, needsMonth: true },
+  calendar: { label: "Calendar", icon: "Calendar", mod: calendarView, needsMonth: true },
+  annual: { label: "Annual Dashboard", icon: "TrendingUp", mod: annual, needsMonth: false },
+  recurring: { label: "Recurring", icon: "Repeat", mod: recurring, needsMonth: false },
+  accounts: { label: "Accounts", icon: "Landmark", mod: accounts, needsMonth: false },
+  savings: { label: "Savings Goals", icon: "PiggyBank", mod: savings, needsMonth: false },
+  couples: { label: "Split", icon: "Users", mod: couples, needsMonth: true },
+  reports: { label: "Reports", icon: "BarChart3", mod: reports, needsMonth: true },
+  settings: { label: "Settings", icon: "Settings", mod: settings, needsMonth: false },
+};
+
+const state = { route: "dashboard", mKey: monthKey(new Date()) };
+
+const savedToast = el("div", { class: "saved-toast" }, "✓ Saved");
+document.body.appendChild(savedToast);
+let toastTimer = null;
+store.onSave(() => {
+  savedToast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => savedToast.classList.remove("show"), 1300);
+});
+
+const fab = el("button", { class: "fab", title: "Add transaction", onclick: () => openTransactionModal(null, state.mKey) }, [icon("Plus", { size: 24 })]);
+document.body.appendChild(fab);
+
+function applyTheme() {
+  const saved = localStorage.getItem("theme") || "system";
+  if (saved === "system") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", saved);
+}
+
+const YEAR_RANGE = 10;
+const MONTH_NAMES = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: "long" }));
+
+function buildMonthPicker() {
+  const [curY, curM] = state.mKey.split("-").map(Number);
+
+  const monthSelect = el("select", {}, MONTH_NAMES.map((name, i) =>
+    el("option", { value: String(i + 1), selected: i + 1 === curM ? "selected" : null }, name)
+  ));
+  const yearSelect = el("select", {}, Array.from({ length: YEAR_RANGE * 2 + 1 }, (_, i) => curY - YEAR_RANGE + i).map((y) =>
+    el("option", { value: String(y), selected: y === curY ? "selected" : null }, String(y))
+  ));
+  function apply() {
+    state.mKey = `${yearSelect.value}-${String(monthSelect.value).padStart(2, "0")}`;
+    rerender();
+  }
+  monthSelect.addEventListener("change", apply);
+  yearSelect.addEventListener("change", apply);
+
+  const dropdown = el("div", { class: "picker-dropdown" }, [monthSelect, yearSelect]);
+  dropdown.hidden = true;
+  const label = el("button", { type: "button", class: "picker-label" }, [monthLabel(state.mKey), icon("ChevronDown", { size: 15 })]);
+
+  const wrap = el("div", { class: "month-picker" }, [
+    el("button", { class: "icon-btn", onclick: () => { state.mKey = addMonths(state.mKey, -1); rerender(); } }, [icon("ChevronLeft", { size: 15 })]),
+    label,
+    el("button", { class: "icon-btn", onclick: () => { state.mKey = addMonths(state.mKey, 1); rerender(); } }, [icon("ChevronRight", { size: 15 })]),
+    dropdown,
+  ]);
+  wireDropdownToggle(wrap, dropdown, label);
+  return wrap;
+}
+
+function buildShell() {
+  applyTheme();
+  const currentTheme = localStorage.getItem("theme") || "system";
+  const themeOptions = [
+    { key: "light", icon: "☀️", label: "Light" },
+    { key: "dark", icon: "🌙", label: "Dark" },
+    { key: "system", icon: "🖥️", label: "Auto" },
+  ];
+  const themeToggle = el("div", { class: "theme-toggle" }, themeOptions.map((t) =>
+    el("button", {
+      class: `theme-btn${currentTheme === t.key ? " active" : ""}`, title: t.label,
+      onclick: () => { localStorage.setItem("theme", t.key); rerender(); },
+    }, t.icon)
+  ));
+
+  const sidebar = el("div", { class: "sidebar" }, [
+    el("div", { class: "brand" }, [wealLogo(20), el("span", { class: "brand-accent" }, "Weal")]),
+    ...Object.entries(VIEWS).map(([key, v]) =>
+      el("a", { class: `nav-link${state.route === key ? " active" : ""}`, "data-route": key }, [
+        icon(v.icon, { size: 17 }), el("span", {}, v.label),
+      ])
+    ),
+    el("div", { class: "sidebar-footer" }, [syncBadge(), themeToggle]),
+  ]);
+
+  sidebar.querySelectorAll(".nav-link").forEach((a) =>
+    a.addEventListener("click", () => { state.route = a.dataset.route; rerender(); })
+  );
+
+  const monthPicker = buildMonthPicker();
+
+  const topbar = el("div", { class: "topbar" }, [
+    el("h1", {}, VIEWS[state.route].label),
+    VIEWS[state.route].needsMonth ? monthPicker : el("div"),
+  ]);
+
+  const viewRoot = el("div", { class: "view", id: "view-root" });
+  const main = el("div", { class: "main" }, [topbar, viewRoot]);
+  return el("div", { class: "app" }, [sidebar, main]);
+}
+
+function badgeLabel(s) {
+  if (!s.enabled) return "🔄 Sync off";
+  return s.dirty ? "🔄 Syncing…" : "✅ Synced";
+}
+
+function syncBadge() {
+  return el("a", {
+    class: "nav-link", "data-route": "settings", "data-sync-badge": "",
+    style: "font-size:11.5px;color:var(--text-muted)",
+  }, badgeLabel(sync.getStatus()));
+}
+
+sync.onStatus((s) => {
+  const badge = document.querySelector("[data-sync-badge]");
+  if (badge) badge.textContent = badgeLabel(s);
+});
+
+let conflictBanner = null;
+function showConflictBanner(remoteData, remoteUpdatedAt) {
+  if (conflictBanner) return;
+  conflictBanner = el("div", { class: "conflict-banner" }, [
+    el("span", {}, "This budget changed on another device while you had unsynced edits here."),
+    el("button", {
+      class: "btn btn-sm btn-primary", onclick: () => {
+        sync.acceptRemote(remoteData, remoteUpdatedAt);
+        conflictBanner.remove();
+        conflictBanner = null;
+      },
+    }, "Use the other device's version"),
+    el("button", {
+      class: "btn btn-sm", onclick: () => {
+        sync.forceOverwriteServer();
+        conflictBanner.remove();
+        conflictBanner = null;
+      },
+    }, "Keep mine"),
+  ]);
+  document.body.appendChild(conflictBanner);
+}
+sync.onSyncConflict(showConflictBanner);
+
+function rerender() {
+  store.generateRecurringForMonth(state.mKey);
+  const root = document.getElementById("app-root");
+  root.innerHTML = "";
+  root.appendChild(buildShell());
+  const viewRoot = document.getElementById("view-root");
+  VIEWS[state.route].mod.render(viewRoot, { mKey: state.mKey });
+}
+
+store.subscribe(() => {
+  const viewRoot = document.getElementById("view-root");
+  if (!viewRoot) return;
+  viewRoot.innerHTML = "";
+  VIEWS[state.route].mod.render(viewRoot, { mKey: state.mKey });
+});
+
+window.addEventListener("DOMContentLoaded", async () => {
+  if (sync.isEnabled()) {
+    try { await sync.pullNow(); } catch { /* offline — fall back to local data */ }
+  }
+  rerender();
+});

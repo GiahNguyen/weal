@@ -1,0 +1,12 @@
+name = "weal"
+compatibility_date = "2026-09-01"
+main = "src/worker.js"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "budgetbook-db"

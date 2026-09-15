@@ -1,0 +1,128 @@
+import { store } from "../store.js";
+import { el, formatCurrency, icon } from "../utils.js";
+
+const GROUPS = [
+  { key: "income", label: "Income", icon: "TrendingUp" },
+  { key: "expense", label: "Expenses", icon: "ShoppingCart" },
+  { key: "bill", label: "Bills", icon: "Receipt" },
+  { key: "debt", label: "Debt Payments", icon: "CreditCard" },
+  { key: "saving", label: "Savings & Investments", icon: "PiggyBank" },
+];
+
+export function render(container, ctx) {
+  const { mKey } = ctx;
+  const wrap = el("div", {});
+  draw();
+
+  function draw() {
+    wrap.innerHTML = "";
+    const symbol = store.data.settings.symbol;
+    const totals = store.totalsForMonth(mKey);
+    const nws = store.needsWantsSavings(mKey);
+    const income = totals.income || 0;
+    const { needPct, wantPct, savePct } = store.data.settings;
+
+    wrap.appendChild(
+      el("div", { class: "card" }, [
+        el("h3", {}, "50 / 30 / 20 Snapshot"),
+        meter("Needs", nws.need, income * (needPct / 100), symbol),
+        meter("Wants", nws.want, income * (wantPct / 100), symbol),
+        meter("Savings & Debt", nws.saveDebt, income * (savePct / 100), symbol),
+        el("p", { class: "hint" }, income ? "" : "Add income transactions this month to see targets."),
+      ])
+    );
+
+    GROUPS.forEach(({ key, label, icon: iconName }) => wrap.appendChild(groupCard(key, label, iconName, mKey, symbol)));
+
+    container.innerHTML = "";
+    container.appendChild(wrap);
+  }
+
+  function groupCard(key, label, iconName, mKey, symbol) {
+    const cats = store.data.categories.filter((c) => c.group === key);
+    const actuals = store.categoryActuals(mKey, key);
+    const rows = cats.map((c) => ({ cat: c, actual: actuals.get(c.id) || 0, projected: store.getBudget(mKey, c.id) }));
+    const totalProjected = rows.reduce((s, r) => s + (Number(r.projected) || 0), 0);
+    const totalActual = rows.reduce((s, r) => s + r.actual, 0);
+    const showTag = key === "expense" || key === "bill";
+    const isIncome = key === "income";
+
+    const nameInput = el("input", { type: "text", placeholder: `New ${label.toLowerCase()} category…` });
+    const addBtn = el("button", {
+      class: "btn btn-sm",
+      onclick: () => {
+        if (!nameInput.value.trim()) return;
+        store.addCategory({ name: nameInput.value.trim(), group: key, tag: showTag ? "want" : null });
+      },
+    }, "Add");
+
+    return el("div", { class: "section-block", style: "margin-top:16px" }, [
+      el("div", { class: "section-block-header" }, [
+        el("div", { class: "section-block-header-left" }, [icon(iconName, { size: 16 }), label]),
+        el("span", { class: "muted" }, `${formatCurrency(totalActual, symbol)} / ${formatCurrency(totalProjected, symbol)} projected`),
+      ]),
+      el("div", { class: "table-wrap", style: "padding:4px 20px 16px" }, [
+        el("table", {}, [
+          el("thead", {}, [el("tr", {}, ["Category", ...(showTag ? ["Tag"] : []), "Projected", "Actual", "Progress", ""].map((h) => el("th", {}, h)))]),
+          el("tbody", {}, rows.map((r) => {
+            const pct = r.projected > 0 ? Math.min(100, (r.actual / r.projected) * 100) : (r.actual > 0 ? 100 : 0);
+            const over = !isIncome && r.projected > 0 && r.actual > r.projected;
+            const short = isIncome && r.projected > 0 && r.actual < r.projected;
+            return el("tr", {}, [
+              el("td", {}, [
+                el("input", {
+                  type: "text", value: r.cat.name, style: "min-width:140px",
+                  onchange: (e) => { if (e.target.value.trim()) store.updateCategory(r.cat.id, { name: e.target.value.trim() }); },
+                }),
+              ]),
+              ...(showTag ? [el("td", {}, [
+                el("select", {
+                  style: "width:100px",
+                  onchange: (e) => store.updateCategory(r.cat.id, { tag: e.target.value }),
+                }, [
+                  el("option", { value: "need", selected: r.cat.tag === "need" ? "selected" : null }, "Need"),
+                  el("option", { value: "want", selected: r.cat.tag === "want" ? "selected" : null }, "Want"),
+                ]),
+              ])] : []),
+              el("td", {}, [
+                el("input", {
+                  type: "number", step: "0.01", value: r.projected || "", style: "width:100px",
+                  onchange: (e) => store.setBudget(mKey, r.cat.id, parseFloat(e.target.value) || 0),
+                }),
+              ]),
+              el("td", {}, formatCurrency(r.actual, symbol)),
+              el("td", {}, [
+                el("div", { class: "meter-track", style: "width:100px" }, [
+                  el("div", { class: `meter-fill ${over ? "over" : ""} ${short ? "short" : ""}`, style: `width:${pct}%` }),
+                ]),
+              ]),
+              el("td", {}, [
+                el("button", {
+                  class: "btn btn-sm btn-danger",
+                  onclick: () => {
+                    if (confirm(`Delete category "${r.cat.name}"? Existing transactions in it will show as uncategorized.`)) {
+                      store.deleteCategory(r.cat.id);
+                    }
+                  },
+                }, [icon("Trash2", { size: 14 })]),
+              ]),
+            ]);
+          })),
+        ]),
+      ]),
+      el("div", { style: "display:flex;gap:8px;padding:0 20px 16px" }, [nameInput, addBtn]),
+    ]);
+  }
+}
+
+function meter(label, actual, target, symbol) {
+  const pct = target > 0 ? Math.min(100, (actual / target) * 100) : 0;
+  const over = target > 0 && actual > target;
+  return el("div", { class: "meter" }, [
+    el("div", { class: "meter-head" }, [
+      el("span", {}, label),
+      el("span", {}, `${formatCurrency(actual, symbol)} of ${formatCurrency(target, symbol)}`),
+    ]),
+    el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${over ? "over" : ""}`, style: `width:${pct}%` })]),
+  ]);
+}

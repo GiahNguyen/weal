@@ -1,0 +1,168 @@
+import { store } from "../store.js";
+import { el, uid, downloadFile, formatDate, icon } from "../utils.js";
+import * as sync from "../sync.js";
+
+const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt", saving: "Savings" };
+
+export function render(container) {
+  const wrap = el("div", {});
+
+  wrap.appendChild(syncCard());
+
+  wrap.appendChild(
+    el("div", { class: "card", style: "margin-top:16px" }, [
+      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("SlidersHorizontal", { size: 15 }), "General"]),
+      el("div", { class: "form-grid" }, [
+        el("div", {}, [
+          el("label", {}, "Currency Symbol"),
+          el("input", {
+            type: "text", value: store.data.settings.symbol, maxlength: "3",
+            onchange: (e) => { store.data.settings.symbol = e.target.value || "$"; store.save(); },
+          }),
+        ]),
+        el("div", {}),
+      ]),
+      el("div", { class: "section-title" }, "50 / 30 / 20 Targets"),
+      el("div", { class: "form-grid" }, [
+        pctInput("Needs %", "needPct"),
+        pctInput("Wants %", "wantPct"),
+      ]),
+      el("div", { class: "form-grid", style: "margin-top:12px" }, [pctInput("Savings & Debt %", "savePct"), el("div")]),
+    ])
+  );
+
+  const catList = el("div", {});
+  function drawCats() {
+    catList.innerHTML = "";
+    ["income", "expense", "bill", "debt", "saving"].forEach((g) => {
+      const items = store.data.categories.filter((c) => c.group === g);
+      catList.appendChild(el("div", { class: "section-title" }, GROUP_LABEL[g]));
+      items.forEach((c) => {
+        const row = el("div", { class: "tag-row" }, [
+          el("input", { type: "text", value: c.name, onchange: (e) => store.updateCategory(c.id, { name: e.target.value }) }),
+        ]);
+        if (g === "expense" || g === "bill") {
+          row.appendChild(
+            el("select", {
+              onchange: (e) => store.updateCategory(c.id, { tag: e.target.value }),
+            }, [
+              el("option", { value: "need", selected: c.tag === "need" ? "selected" : null }, "Need"),
+              el("option", { value: "want", selected: c.tag === "want" ? "selected" : null }, "Want"),
+            ])
+          );
+        }
+        row.appendChild(el("button", { class: "btn btn-sm btn-danger", onclick: () => { store.deleteCategory(c.id); drawCats(); } }, [icon("Trash2", { size: 14 })]));
+        catList.appendChild(row);
+      });
+      const nameInput = el("input", { type: "text", placeholder: `New ${GROUP_LABEL[g].toLowerCase()} category…` });
+      catList.appendChild(
+        el("div", { class: "tag-row" }, [
+          nameInput,
+          el("button", {
+            class: "btn btn-sm", onclick: () => {
+              if (nameInput.value.trim()) { store.addCategory({ name: nameInput.value.trim(), group: g, tag: g === "expense" || g === "bill" ? "want" : null }); drawCats(); }
+            },
+          }, "Add"),
+        ])
+      );
+    });
+  }
+  drawCats();
+
+  wrap.appendChild(el("div", { class: "card", style: "margin-top:16px" }, [el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Tag", { size: 15 }), "Categories"]), catList]));
+
+  wrap.appendChild(
+    el("div", { class: "card", style: "margin-top:16px" }, [
+      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Database", { size: 15 }), "Data"]),
+      el("p", { class: "hint" }, sync.isEnabled()
+        ? "Your data syncs to your other devices (see Sync above). A local copy is also always kept in this browser."
+        : "Everything is stored locally in this browser only — nothing leaves your device unless you enable Sync above."),
+      el("div", { style: "display:flex;gap:8px;margin-top:8px" }, [
+        el("button", {
+          class: "btn", onclick: () => downloadFile("weal-backup.json", JSON.stringify(store.data, null, 2), "application/json"),
+        }, "Export full backup (JSON)"),
+        el("button", {
+          class: "btn btn-danger", onclick: () => {
+            if (confirm("This clears all data in this browser. Continue?")) { localStorage.clear(); location.reload(); }
+          },
+        }, "Reset all data"),
+      ]),
+    ])
+  );
+
+  container.appendChild(wrap);
+}
+
+function syncCard() {
+  const body = el("div", {});
+
+  function draw() {
+    body.innerHTML = "";
+    const s = sync.getStatus();
+    if (!s.enabled) {
+      const passInput = el("input", { type: "password", placeholder: "Choose a passcode (8+ characters)", style: "max-width:280px" });
+      const toggleBtn = el("button", {
+        type: "button", class: "btn btn-sm", title: "Show/hide passcode",
+        onclick: () => {
+          const showing = passInput.type === "text";
+          passInput.type = showing ? "password" : "text";
+          toggleBtn.innerHTML = "";
+          toggleBtn.appendChild(icon(showing ? "Eye" : "EyeOff", { size: 14 }));
+        },
+      }, [icon("Eye", { size: 14 })]);
+      const msg = el("p", { class: "hint" });
+      body.append(
+        el("p", { class: "hint" }, "Sync your budget across your phone, laptop, etc. Enter the same passcode on another device to connect it to this one."),
+        el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px" }, [
+          passInput,
+          toggleBtn,
+          el("button", {
+            class: "btn btn-primary", onclick: async () => {
+              try {
+                const ok = await sync.connect(passInput.value);
+                if (ok) draw();
+              } catch (err) {
+                msg.textContent = err.message;
+              }
+            },
+          }, "Enable Sync"),
+        ]),
+        msg
+      );
+    } else {
+      body.append(
+        el("div", { style: "display:flex;gap:24px;flex-wrap:wrap;align-items:baseline" }, [
+          el("div", {}, [el("span", { class: "pill pill-need" }, "Sync on"), ]),
+          el("span", { class: "muted" }, s.lastSyncedAt ? `Last synced ${formatDate(new Date(s.lastSyncedAt).toISOString())} at ${new Date(s.lastSyncedAt).toLocaleTimeString()}` : "Not synced yet"),
+          s.dirty ? el("span", { class: "pill pill-want" }, "Unsynced changes") : null,
+        ]),
+        el("p", { class: "hint" }, "To connect another device, open this site there and enter the same passcode in its Settings."),
+        el("div", { style: "display:flex;gap:8px;margin-top:10px" }, [
+          el("button", { class: "btn", onclick: async () => { await sync.pullNow(); draw(); } }, "Sync now"),
+          el("button", {
+            class: "btn btn-danger", onclick: () => {
+              if (confirm("Disconnect sync on this device? Your data stays saved on the server and on this device — you just won't sync anymore.")) {
+                sync.disconnect();
+                draw();
+              }
+            },
+          }, "Disconnect this device"),
+        ])
+      );
+    }
+  }
+  sync.onStatus(() => draw());
+  draw();
+
+  return el("div", { class: "card" }, [el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("RefreshCw", { size: 15 }), "Sync Across Devices"]), body]);
+}
+
+function pctInput(label, key) {
+  return el("div", {}, [
+    el("label", {}, label),
+    el("input", {
+      type: "number", value: store.data.settings[key], min: "0", max: "100",
+      onchange: (e) => { store.data.settings[key] = parseFloat(e.target.value) || 0; store.save(); },
+    }),
+  ]);
+}
