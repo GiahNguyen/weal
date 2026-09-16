@@ -254,18 +254,37 @@ function retirementCard(symbol, liveSavingsBalance) {
     if (target > 0) {
       const met = projected >= target;
       const pct = Math.min(100, (projected / target) * 100);
-      const suggestions = [];
+      const actions = [];
       if (!met) {
-        const suggestedContrib = requiredMonthlyContribution(target, principal, i, months);
-        if (suggestedContrib !== null) {
-          suggestions.push(`Contribute ${formatCurrency(suggestedContrib, symbol)}/month instead to hit your target by age ${retAge}.`);
+        const suggestedContribRaw = requiredMonthlyContribution(target, principal, i, months);
+        // Round up to the cent, not to nearest -- rounding down could
+        // undershoot the exact required contribution by a fraction of a
+        // cent, which compounds over the timeline into landing just barely
+        // short of the target instead of meeting it. Rounded once here so
+        // the button's label always matches exactly what clicking it applies.
+        const suggestedContrib = suggestedContribRaw !== null ? Math.ceil(suggestedContribRaw * 100) / 100 : null;
+        if (suggestedContrib !== null && suggestedContrib > contrib) {
+          actions.push(el("button", {
+            type: "button", class: "btn btn-sm btn-primary",
+            onclick: () => {
+              contribInput.value = suggestedContrib.toFixed(2);
+              contribInput.dispatchEvent(new Event("input", { bubbles: true }));
+            },
+          }, [icon("Zap", { size: 14 }), ` Auto-optimize to ${formatCurrency(suggestedContrib, symbol)}/mo`]));
         }
         const yearsNeeded = yearsToReachTarget(target, principal, contrib, i);
-        if (yearsNeeded !== null) {
-          // Round up, not to nearest -- "by age X" needs to guarantee the
-          // target is actually met by then, not just land on the closest
-          // year (which can undershoot by several months' worth of growth).
-          suggestions.push(`Or keep contributing ${formatCurrency(contrib, symbol)}/month and you'd reach it by age ${Math.ceil(curAge + yearsNeeded)}.`);
+        // Round up, not to nearest -- "by age X" needs to guarantee the
+        // target is actually met by then, not just land on the closest
+        // year (which can undershoot by several months' worth of growth).
+        const suggestedAge = yearsNeeded !== null ? Math.ceil(curAge + yearsNeeded) : null;
+        if (suggestedAge !== null && suggestedAge > retAge) {
+          actions.push(el("button", {
+            type: "button", class: "btn btn-sm",
+            onclick: () => {
+              retireInput.value = String(suggestedAge);
+              retireInput.dispatchEvent(new Event("input", { bubbles: true }));
+            },
+          }, `Or retire at ${suggestedAge} instead`));
         }
       }
       result.appendChild(
@@ -275,10 +294,8 @@ function retirementCard(symbol, liveSavingsBalance) {
             el("span", {}, `of ${formatCurrency(target, symbol)} target`),
           ]),
           el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${met ? "good" : "short"}`, style: `width:${pct}%` })]),
-          suggestions.length
-            ? el("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:4px" }, suggestions.map((s) =>
-                el("div", { class: "hint", style: "display:flex;align-items:flex-start;gap:6px" }, [icon("Lightbulb", { size: 14 }), s])
-              ))
+          actions.length
+            ? el("div", { style: "margin-top:10px;display:flex;gap:8px;flex-wrap:wrap" }, actions)
             : null,
         ])
       );
