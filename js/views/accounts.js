@@ -25,12 +25,23 @@ export function render(container, ctx) {
               el("div", { class: "section-row-main" }, [
                 el("div", { class: "section-row-title" }, a.name),
                 !reconcilable
-                  ? el("div", { class: "section-row-sub", style: "display:flex;align-items:center;gap:6px;margin-top:4px" }, [
-                      "Opening balance:",
-                      el("input", {
-                        type: "number", step: "0.01", value: a.opening, style: "width:100px",
-                        onchange: (e) => store.updateAccount(a.id, { opening: parseFloat(e.target.value) || 0 }),
-                      }),
+                  ? el("div", { class: "section-row-sub", style: "display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px" }, [
+                      el("span", { style: "display:flex;align-items:center;gap:6px" }, [
+                        "Opening balance:",
+                        el("input", {
+                          type: "number", step: "0.01", value: a.opening, style: "width:100px",
+                          onchange: (e) => store.updateAccount(a.id, { opening: parseFloat(e.target.value) || 0 }),
+                        }),
+                      ]),
+                      type === "saving"
+                        ? el("label", { style: "display:flex;align-items:center;gap:6px;cursor:pointer" }, [
+                            el("input", {
+                              type: "checkbox", style: "width:auto", checked: a.investment ? "checked" : null,
+                              onchange: (e) => store.updateAccount(a.id, { investment: e.target.checked }),
+                            }),
+                            "Investment (stocks — counts toward retirement growth)",
+                          ])
+                        : null,
                     ])
                   : null,
               ]),

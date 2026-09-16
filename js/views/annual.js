@@ -73,7 +73,7 @@ function draw(container) {
     ])
   );
 
-  wrap.appendChild(retirementCard(symbol, latestNetWorth.savings));
+  wrap.appendChild(retirementCard(symbol, store.investmentSavingsBalance()));
 
   const upcoming = store.upcomingBills(60);
   wrap.appendChild(
@@ -227,7 +227,11 @@ function retirementCard(symbol, liveSavingsBalance) {
       el("div", {}, [el("label", {}, "Retirement Age"), retireInput]),
     ]),
     el("div", { class: "form-grid", style: "margin-top:12px" }, [
-      el("div", {}, [el("label", {}, "Current Retirement Savings"), savingsInput]),
+      el("div", {}, [
+        el("label", {}, "Current Retirement Savings"),
+        savingsInput,
+        el("div", { class: "hint", style: "margin-top:4px" }, "Defaults to accounts marked “Investment” on the Accounts page (e.g. brokerage, Roth IRA) — not a HYSA or cash savings, which don't earn stock-market returns."),
+      ]),
       el("div", {}, [el("label", {}, "Monthly Contribution"), contribInput]),
     ]),
     el("div", { style: "margin-top:12px;max-width:220px" }, [el("label", {}, "Annual Return Rate (%)"), rateInput]),

@@ -45,7 +45,13 @@ function defaultData() {
     { id: uid(), name: "Cash Envelopes", type: "cash", opening: 0 },
     { id: uid(), name: "Cash Wallet", type: "cash", opening: 0 },
     ...debtCats.map((name) => ({ id: uid(), name, type: "debt", opening: 0, categoryId: byName(name).id })),
-    ...savingCats.map((name) => ({ id: uid(), name, type: "saving", opening: 0, categoryId: byName(name).id })),
+    ...savingCats.map((name) => ({
+      id: uid(), name, type: "saving", opening: 0, categoryId: byName(name).id,
+      // Only market-invested accounts should feed the retirement calculator's
+      // growth-rate assumption — a HYSA or a cash travel fund don't earn
+      // anything like S&P returns, so they default to excluded.
+      investment: name === "Brokerage" || name === "Roth IRA",
+    })),
   ];
 
   const people = ["Me", "Combined"];
@@ -114,6 +120,19 @@ function mergeAndMigrate(raw) {
   const recurringIds = new Set(merged.recurring.map((r) => r.id));
   merged.transactions = merged.transactions.filter((t) => !(t.recurringId && !t.paid && !recurringIds.has(t.recurringId)));
   merged.generatedRecurring = merged.generatedRecurring.filter((tag) => recurringIds.has(tag.split(":")[0]));
+
+  // Backfill: `investment` predates accounts saved before it existed, so an
+  // old saving account has it as `undefined` rather than an explicit
+  // true/false. Guess from the name once (brokerage/IRA/401k read as
+  // market-invested, a HYSA or a plain cash fund don't) so the retirement
+  // calculator isn't silently starved back to $0 for everyone's existing
+  // data — the Accounts page checkbox is the source of truth from here on.
+  const investmentNamePattern = /brokerage|\bira\b|401k|403b|\bstocks?\b|invest/i;
+  merged.accounts = merged.accounts.map((a) =>
+    a.type === "saving" && a.investment === undefined
+      ? { ...a, investment: investmentNamePattern.test(a.name) }
+      : a
+  );
 
   return merged;
 }
@@ -482,6 +501,16 @@ class Store {
       });
     }
     return bal;
+  }
+
+  // Sum of only the saving accounts flagged `investment: true` (see
+  // defaultData()) — the subset actually exposed to market returns, as
+  // opposed to a HYSA or a cash-earmarked fund. This is what should seed a
+  // retirement/growth projection, not total savings.
+  investmentSavingsBalance() {
+    return this.data.accounts
+      .filter((a) => a.type === "saving" && a.investment)
+      .reduce((sum, a) => sum + this.accountBalance(a), 0);
   }
 
   // Net worth is derived entirely from existing account/transaction data —
