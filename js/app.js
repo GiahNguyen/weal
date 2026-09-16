@@ -10,9 +10,7 @@ import * as annual from "./views/annual.js";
 import * as accounts from "./views/accounts.js";
 import * as savings from "./views/savings.js";
 import * as couples from "./views/couples.js";
-import * as reports from "./views/reports.js";
 import * as settings from "./views/settings.js";
-import * as notes from "./views/notes.js";
 import { openTransactionModal } from "./views/transactionForm.js";
 
 const VIEWS = {
@@ -25,8 +23,6 @@ const VIEWS = {
   accounts: { label: "Accounts", icon: "Landmark", mod: accounts, needsMonth: false },
   savings: { label: "Savings Goals", icon: "PiggyBank", mod: savings, needsMonth: false },
   couples: { label: "Split", icon: "Users", mod: couples, needsMonth: true },
-  reports: { label: "Reports", icon: "BarChart3", mod: reports, needsMonth: true },
-  notes: { label: "Bug Notes", icon: "Bug", mod: notes, needsMonth: false },
   settings: { label: "Settings", icon: "Settings", mod: settings, needsMonth: false },
 };
 

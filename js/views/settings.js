@@ -1,12 +1,62 @@
 import { store } from "../store.js";
-import { el, uid, downloadFile, formatDate, icon } from "../utils.js";
+import { el, uid, downloadFile, formatDate, monthKey, monthLabel, addMonths, icon } from "../utils.js";
 import * as sync from "../sync.js";
+import * as reports from "./reports.js";
+import * as notes from "./notes.js";
 
 const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt", saving: "Savings" };
 
+// Persisted at module scope (not inside render()) so the selected sub-tab
+// survives the re-renders that fire on every store change — e.g. resolving
+// a bug note would otherwise silently bounce you back to General.
+let activeTab = "general";
+let reportsMKey = monthKey(new Date());
+
+const TABS = [
+  { key: "general", label: "General", icon: "SlidersHorizontal" },
+  { key: "reports", label: "Reports", icon: "BarChart3" },
+  { key: "notes", label: "Bug Notes", icon: "Bug" },
+];
+
 export function render(container) {
+  container.innerHTML = "";
   const wrap = el("div", {});
 
+  wrap.appendChild(
+    el("div", { class: "settings-tabs" }, TABS.map((t) =>
+      el("button", {
+        type: "button", class: `settings-tab${activeTab === t.key ? " active" : ""}`,
+        onclick: () => { activeTab = t.key; render(container); },
+      }, [icon(t.icon, { size: 15 }), t.label])
+    ))
+  );
+
+  if (activeTab === "reports") return renderReportsTab(wrap, container);
+  if (activeTab === "notes") return renderNotesTab(wrap, container);
+  renderGeneralTab(wrap, container);
+}
+
+function renderReportsTab(wrap, container) {
+  const monthNav = el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:16px" }, [
+    el("button", { class: "icon-btn", onclick: () => { reportsMKey = addMonths(reportsMKey, -1); render(container); } }, [icon("ChevronLeft", { size: 15 })]),
+    el("strong", {}, monthLabel(reportsMKey)),
+    el("button", { class: "icon-btn", onclick: () => { reportsMKey = addMonths(reportsMKey, 1); render(container); } }, [icon("ChevronRight", { size: 15 })]),
+  ]);
+  wrap.appendChild(monthNav);
+  const reportsRoot = el("div", {});
+  wrap.appendChild(reportsRoot);
+  container.appendChild(wrap);
+  reports.render(reportsRoot, { mKey: reportsMKey });
+}
+
+function renderNotesTab(wrap, container) {
+  const notesRoot = el("div", {});
+  wrap.appendChild(notesRoot);
+  container.appendChild(wrap);
+  notes.render(notesRoot, {});
+}
+
+function renderGeneralTab(wrap, container) {
   wrap.appendChild(syncCard());
 
   wrap.appendChild(
