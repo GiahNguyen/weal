@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, todayISO, uid } from "../utils.js";
+import { el, todayISO, uid, moneyInput, parseMoney } from "../utils.js";
 
 const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt Payment", saving: "Savings Contribution" };
 
@@ -40,7 +40,7 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
   form.append(
     el("div", { class: "form-grid" }, [
       el("div", {}, [el("label", {}, "Date"), el("input", { type: "date", name: "date", value: existing?.date || defaultDateFor(defaultMonth), required: true })]),
-      el("div", {}, [el("label", {}, "Amount"), el("input", { type: "number", step: "0.01", min: "0", name: "amount", value: existing?.amount ?? "", required: true })]),
+      el("div", {}, [el("label", {}, "Amount"), moneyInput({ name: "amount", value: existing?.amount ?? "", required: true })]),
     ]),
     el("div", { style: "margin-top:12px" }, [el("label", {}, "Category"), catSelect]),
     el("div", { class: "form-grid", style: "margin-top:12px" }, [
@@ -75,7 +75,7 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
     const fd = new FormData(form);
     const payload = {
       date: fd.get("date"),
-      amount: parseFloat(fd.get("amount")) || 0,
+      amount: parseMoney(fd.get("amount")),
       category: fd.get("category"),
       account: fd.get("account"),
       person: fd.get("person"),

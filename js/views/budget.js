@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, formatCurrency, icon } from "../utils.js";
+import { el, formatCurrency, icon, moneyInput, parseMoney } from "../utils.js";
 
 const GROUPS = [
   { key: "income", label: "Income", icon: "TrendingUp" },
@@ -87,9 +87,9 @@ export function render(container, ctx) {
                 ]),
               ])] : []),
               el("td", {}, [
-                el("input", {
-                  type: "number", step: "0.01", value: r.projected || "", style: "width:100px",
-                  onchange: (e) => store.setBudget(mKey, r.cat.id, parseFloat(e.target.value) || 0),
+                moneyInput({
+                  value: r.projected || "", style: "width:100px",
+                  onchange: (e) => store.setBudget(mKey, r.cat.id, parseMoney(e.target.value)),
                 }),
               ]),
               el("td", {}, formatCurrency(r.actual, symbol)),

@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, formatCurrency, formatDate, dateToISO, wireDropdownToggle, icon } from "../utils.js";
+import { el, formatCurrency, formatDate, dateToISO, wireDropdownToggle, icon, moneyInput, parseMoney } from "../utils.js";
 import { renderCategoryBar, renderTrend, renderNetWorth } from "../charts.js";
 
 let year = new Date().getFullYear();
@@ -170,10 +170,10 @@ function retirementCard(symbol, liveSavingsBalance) {
 
   const ageInput = el("input", { type: "number", min: "0", placeholder: "e.g. 30", value: retirementInputs.currentAge });
   const retireInput = el("input", { type: "number", min: "0", value: retirementInputs.retireAge });
-  const savingsInput = el("input", { type: "number", step: "0.01", value: retirementInputs.currentSavings });
-  const contribInput = el("input", { type: "number", step: "0.01", value: retirementInputs.monthlyContribution });
+  const savingsInput = moneyInput({ value: retirementInputs.currentSavings });
+  const contribInput = moneyInput({ value: retirementInputs.monthlyContribution });
   const rateInput = el("input", { type: "number", step: "0.1", value: retirementInputs.returnRate });
-  const targetInput = el("input", { type: "number", step: "0.01", placeholder: "Optional", value: retirementInputs.targetBalance });
+  const targetInput = moneyInput({ placeholder: "Optional", value: retirementInputs.targetBalance });
 
   const result = el("div", { style: "margin-top:16px;padding-top:16px;border-top:1px solid var(--grid)" });
 
@@ -185,8 +185,8 @@ function retirementCard(symbol, liveSavingsBalance) {
 
     const curAge = parseFloat(ageInput.value);
     const retAge = parseFloat(retireInput.value);
-    const principal = parseFloat(savingsInput.value) || 0;
-    const contrib = parseFloat(contribInput.value) || 0;
+    const principal = parseMoney(savingsInput.value);
+    const contrib = parseMoney(contribInput.value);
     const ratePct = parseFloat(rateInput.value);
 
     result.innerHTML = "";
@@ -217,7 +217,7 @@ function retirementCard(symbol, liveSavingsBalance) {
       ])
     );
 
-    const target = parseFloat(targetInput.value) || 0;
+    const target = parseMoney(targetInput.value);
     if (target > 0) {
       const gap = projected - target;
       const met = gap >= 0;

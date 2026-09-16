@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, formatCurrency, uid, icon } from "../utils.js";
+import { el, formatCurrency, uid, icon, moneyInput, parseMoney } from "../utils.js";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
@@ -65,7 +65,7 @@ export function render(container, ctx) {
     const form = el("form", { id: formId }, [
       el("div", { class: "form-grid" }, [
         el("div", {}, [el("label", {}, "Name"), el("input", { type: "text", name: "name", value: existing?.name || "", required: true })]),
-        el("div", {}, [el("label", {}, "Amount"), el("input", { type: "number", step: "0.01", name: "amount", value: existing?.amount ?? "", required: true })]),
+        el("div", {}, [el("label", {}, "Amount"), moneyInput({ name: "amount", value: existing?.amount ?? "", required: true })]),
       ]),
       el("div", { style: "margin-top:12px" }, [el("label", {}, "Category"), catSelect]),
       el("div", { class: "form-grid", style: "margin-top:12px" }, [
@@ -98,7 +98,7 @@ export function render(container, ctx) {
       e.preventDefault();
       const fd = new FormData(form);
       const payload = {
-        name: fd.get("name"), amount: parseFloat(fd.get("amount")) || 0, category: fd.get("category"),
+        name: fd.get("name"), amount: parseMoney(fd.get("amount")), category: fd.get("category"),
         frequency: fd.get("frequency"), day: parseInt(fd.get("day")) || 1, month: parseInt(fd.get("month")) || 0,
         account: fd.get("account"), person: fd.get("person"), description: fd.get("description"),
         subscription: fd.get("subscription") === "on",

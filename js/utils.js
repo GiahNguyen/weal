@@ -124,6 +124,46 @@ export function el(tag, attrs = {}, children = []) {
   return node;
 }
 
+// Reads a value out of a moneyInput() field (or any string that may carry
+// thousands-separator commas) as a number — native parseFloat stops at the
+// first comma, so "10,000" would otherwise silently read as 10.
+export function parseMoney(v) {
+  const n = parseFloat(String(v ?? "").replace(/,/g, ""));
+  return Number.isNaN(n) ? 0 : n;
+}
+
+// Keeps only digits, a single decimal point, and a leading minus sign, then
+// re-inserts thousands-separator commas into the integer part.
+function formatMoneyTyping(raw) {
+  const negative = raw.trim().startsWith("-");
+  let clean = raw.replace(/[^\d.]/g, "");
+  const firstDot = clean.indexOf(".");
+  if (firstDot !== -1) clean = clean.slice(0, firstDot + 1) + clean.slice(firstDot + 1).replace(/\./g, "");
+  const [intPart, decPart] = clean.split(".");
+  const formattedInt = intPart ? parseInt(intPart, 10).toLocaleString("en-US") : (clean.startsWith(".") ? "0" : "");
+  const result = decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+  return negative && result ? "-" + result : result;
+}
+
+// A text input that live-formats thousands separators as you type (native
+// type="number" inputs reject commas outright, so there's no way to show
+// "10,000" in one). Cursor position is preserved by anchoring to distance
+// from the end of the string, since commas are only ever inserted/removed
+// to the left of where you're typing in the common case of typing forward.
+// Read the numeric value back out with parseMoney(), not parseFloat().
+export function moneyInput(attrs = {}) {
+  const { value, ...rest } = attrs;
+  const input = el("input", { type: "text", inputmode: "decimal", autocomplete: "off", ...rest });
+  input.value = value !== undefined && value !== null && value !== "" ? formatMoneyTyping(String(value)) : "";
+  input.addEventListener("input", () => {
+    const cursorFromEnd = input.value.length - input.selectionStart;
+    input.value = formatMoneyTyping(input.value);
+    const pos = Math.max(0, input.value.length - cursorFromEnd);
+    input.setSelectionRange(pos, pos);
+  });
+  return input;
+}
+
 export function parseCSV(text) {
   const rows = [];
   let row = [], field = "", inQuotes = false;

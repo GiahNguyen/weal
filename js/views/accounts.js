@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, formatCurrency, uid, icon } from "../utils.js";
+import { el, formatCurrency, uid, icon, moneyInput, parseMoney } from "../utils.js";
 
 const TYPE_LABEL = { bank: "Bank Account", cash: "Cash", debt: "Debt", saving: "Savings" };
 const TYPE_ICON = { bank: "Landmark", cash: "Wallet", debt: "CreditCard", saving: "PiggyBank" };
@@ -28,9 +28,9 @@ export function render(container, ctx) {
                   ? el("div", { class: "section-row-sub", style: "display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px" }, [
                       el("span", { style: "display:flex;align-items:center;gap:6px" }, [
                         "Opening balance:",
-                        el("input", {
-                          type: "number", step: "0.01", value: a.opening, style: "width:100px",
-                          onchange: (e) => store.updateAccount(a.id, { opening: parseFloat(e.target.value) || 0 }),
+                        moneyInput({
+                          value: a.opening, style: "width:100px",
+                          onchange: (e) => store.updateAccount(a.id, { opening: parseMoney(e.target.value) }),
                         }),
                       ]),
                       type === "saving"
@@ -57,7 +57,7 @@ export function render(container, ctx) {
     });
 
     const assetNameInput = el("input", { type: "text", placeholder: "e.g. House, Car, Jewelry…", style: "flex:1;min-width:0" });
-    const assetValueInput = el("input", { type: "number", step: "0.01", placeholder: "Value", style: "width:120px;flex:none" });
+    const assetValueInput = moneyInput({ placeholder: "Value", style: "width:120px;flex:none" });
     groups.appendChild(
       el("div", { class: "section-block", style: "margin-top:16px" }, [
         el("div", { class: "section-block-header" }, ["Other Assets"]),
@@ -66,9 +66,9 @@ export function render(container, ctx) {
               el("div", { class: "section-row" }, [
                 el("div", { class: "row-icon" }, [icon("Home", { size: 16 })]),
                 el("div", { class: "section-row-main" }, [el("div", { class: "section-row-title" }, a.name)]),
-                el("input", {
-                  type: "number", step: "0.01", value: a.value, style: "width:120px",
-                  onchange: (e) => store.updateManualAsset(a.id, { value: parseFloat(e.target.value) || 0 }),
+                moneyInput({
+                  value: a.value, style: "width:120px",
+                  onchange: (e) => store.updateManualAsset(a.id, { value: parseMoney(e.target.value) }),
                 }),
                 el("button", {
                   class: "btn btn-sm btn-danger", style: "margin-left:12px",
@@ -83,7 +83,7 @@ export function render(container, ctx) {
           el("button", {
             class: "btn btn-sm", onclick: () => {
               if (!assetNameInput.value.trim()) return;
-              store.addManualAsset({ name: assetNameInput.value.trim(), value: parseFloat(assetValueInput.value) || 0 });
+              store.addManualAsset({ name: assetNameInput.value.trim(), value: parseMoney(assetValueInput.value) });
               draw();
             },
           }, "Add"),
@@ -96,12 +96,12 @@ export function render(container, ctx) {
     const current = store.accountBalance(account);
     const backdrop = el("div", { class: "modal-backdrop" });
     const formId = "recon-form-" + uid();
-    const actualInput = el("input", { type: "number", step: "0.01", value: current.toFixed(2), required: true });
+    const actualInput = moneyInput({ value: current.toFixed(2), required: true });
     const diffLine = el("p", { class: "hint" });
 
     function updateDiff() {
-      const actual = parseFloat(actualInput.value);
-      if (Number.isNaN(actual)) { diffLine.textContent = ""; return; }
+      if (actualInput.value.trim() === "") { diffLine.textContent = ""; return; }
+      const actual = parseMoney(actualInput.value);
       const delta = Math.round((actual - current) * 100) / 100;
       if (Math.abs(delta) < 0.005) {
         diffLine.textContent = "That matches what's already tracked — no adjustment needed.";
@@ -133,9 +133,8 @@ export function render(container, ctx) {
     ]);
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const actual = parseFloat(actualInput.value);
-      if (Number.isNaN(actual)) return;
-      store.reconcileAccount(account.id, actual);
+      if (actualInput.value.trim() === "") return;
+      store.reconcileAccount(account.id, parseMoney(actualInput.value));
       backdrop.remove();
       draw();
     });
@@ -155,7 +154,7 @@ export function render(container, ctx) {
         el("label", {}, "Type"),
         el("select", { name: "type" }, [el("option", { value: "bank" }, "Bank Account"), el("option", { value: "cash" }, "Cash")]),
       ]),
-      el("div", { style: "margin-top:12px" }, [el("label", {}, "Opening Balance"), el("input", { type: "number", step: "0.01", name: "opening", value: "0" })]),
+      el("div", { style: "margin-top:12px" }, [el("label", {}, "Opening Balance"), moneyInput({ name: "opening", value: "0" })]),
     ]);
     const modal = el("div", { class: "modal" }, [
       el("h2", {}, "Add Account"), form,
@@ -167,7 +166,7 @@ export function render(container, ctx) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(form);
-      store.addAccount({ name: fd.get("name"), type: fd.get("type"), opening: parseFloat(fd.get("opening")) || 0 });
+      store.addAccount({ name: fd.get("name"), type: fd.get("type"), opening: parseMoney(fd.get("opening")) });
       backdrop.remove();
       draw();
     });
