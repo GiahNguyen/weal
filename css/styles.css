@@ -397,6 +397,20 @@ input[type="date"] { max-width: 200px; }
      a narrow half-column, so it was overflowing into the field next to it. */
   .form-grid { grid-template-columns: 1fr; }
 
+  /* The calendar's 7-column grid had a hard 700px min-width, so on any
+     phone-width screen it always overflowed and had to be scrolled
+     horizontally to see the rest of the week. Let columns shrink to fit
+     the actual screen width instead, and scale cell content down to match
+     -- a full day's worth of bills won't all fit legibly at this width,
+     but every column and the day number stay visible without scrolling. */
+  .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; gap: 3px; }
+  .cal-cell { min-height: 58px; padding: 3px; border-radius: 6px; gap: 2px; }
+  .cal-weekday { font-size: 9px; padding-bottom: 2px; }
+  .cal-daynum { font-size: 10px; }
+  .cal-items { gap: 2px; max-height: 46px; }
+  .cal-item { font-size: 8.5px; padding: 1px 3px; gap: 2px; border-radius: 4px; }
+  .cal-item-amt { display: none; }
+
   .mobile-nav {
     display: flex;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
