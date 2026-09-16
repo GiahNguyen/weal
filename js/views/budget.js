@@ -63,54 +63,54 @@ export function render(container, ctx) {
         el("div", { class: "section-block-header-left" }, [icon(iconName, { size: 16 }), label]),
         el("span", { class: "muted" }, `${formatCurrency(totalActual, symbol)} / ${formatCurrency(totalProjected, symbol)} projected`),
       ]),
-      el("div", { class: "table-wrap", style: "padding:4px 20px 16px" }, [
-        el("table", {}, [
-          el("thead", {}, [el("tr", {}, ["Category", ...(showTag ? ["Tag"] : []), "Projected", "Actual", "Progress", ""].map((h) => el("th", {}, h)))]),
-          el("tbody", {}, rows.map((r) => {
-            const pct = r.projected > 0 ? Math.min(100, (r.actual / r.projected) * 100) : (r.actual > 0 ? 100 : 0);
-            const over = !isIncome && r.projected > 0 && r.actual > r.projected;
-            const short = isIncome && r.projected > 0 && r.actual < r.projected;
-            return el("tr", {}, [
-              el("td", {}, [
-                el("input", {
-                  type: "text", value: r.cat.name, style: "min-width:140px",
-                  onchange: (e) => { if (e.target.value.trim()) store.updateCategory(r.cat.id, { name: e.target.value.trim() }); },
-                }),
-              ]),
-              ...(showTag ? [el("td", {}, [
-                el("select", {
-                  style: "width:100px",
-                  onchange: (e) => store.updateCategory(r.cat.id, { tag: e.target.value }),
-                }, [
-                  el("option", { value: "need", selected: r.cat.tag === "need" ? "selected" : null }, "Need"),
-                  el("option", { value: "want", selected: r.cat.tag === "want" ? "selected" : null }, "Want"),
-                ]),
-              ])] : []),
-              el("td", {}, [
-                moneyInput({
-                  value: r.projected || "", style: "width:100px",
-                  onchange: (e) => store.setBudget(mKey, r.cat.id, parseMoney(e.target.value)),
-                }),
-              ]),
-              el("td", {}, formatCurrency(r.actual, symbol)),
-              el("td", {}, [
-                el("div", { class: "meter-track", style: "width:100px" }, [
-                  el("div", { class: `meter-fill ${over ? "over" : ""} ${short ? "short" : ""}`, style: `width:${pct}%` }),
-                ]),
-              ]),
-              el("td", {}, [
-                el("button", {
-                  class: "btn btn-sm btn-danger",
-                  onclick: () => {
-                    if (confirm(`Delete category "${r.cat.name}"? Existing transactions in it will show as uncategorized.`)) {
-                      store.deleteCategory(r.cat.id);
-                    }
-                  },
-                }, [icon("Trash2", { size: 14 })]),
-              ]),
-            ]);
-          })),
+      // A CSS grid rather than a <table> -- grid-template-areas lets the
+      // exact same fields (name input, tag select, projected input, actual,
+      // progress bar, delete) reflow from one row into a stacked card via a
+      // mobile media query, without needing a second, duplicated set of
+      // elements the way the read-only transactions list needed.
+      el("div", { style: "padding:4px 20px 16px" }, [
+        el("div", { class: `budget-row budget-row-head${showTag ? "" : " no-tag"}` }, [
+          el("span", { class: "b-cat muted" }, "Category"),
+          showTag ? el("span", { class: "b-tag muted" }, "Tag") : null,
+          el("span", { class: "b-proj muted" }, "Projected"),
+          el("span", { class: "b-actual muted" }, "Actual"),
+          el("span", { class: "b-progress muted" }, "Progress"),
+          el("span", { class: "b-del" }),
         ]),
+        ...rows.map((r) => {
+          const pct = r.projected > 0 ? Math.min(100, (r.actual / r.projected) * 100) : (r.actual > 0 ? 100 : 0);
+          const over = !isIncome && r.projected > 0 && r.actual > r.projected;
+          const short = isIncome && r.projected > 0 && r.actual < r.projected;
+          return el("div", { class: `budget-row${showTag ? "" : " no-tag"}` }, [
+            el("input", {
+              class: "b-cat", type: "text", value: r.cat.name,
+              onchange: (e) => { if (e.target.value.trim()) store.updateCategory(r.cat.id, { name: e.target.value.trim() }); },
+            }),
+            showTag ? el("select", {
+              class: "b-tag",
+              onchange: (e) => store.updateCategory(r.cat.id, { tag: e.target.value }),
+            }, [
+              el("option", { value: "need", selected: r.cat.tag === "need" ? "selected" : null }, "Need"),
+              el("option", { value: "want", selected: r.cat.tag === "want" ? "selected" : null }, "Want"),
+            ]) : null,
+            moneyInput({
+              class: "b-proj", value: r.projected || "", placeholder: "Projected",
+              onchange: (e) => store.setBudget(mKey, r.cat.id, parseMoney(e.target.value)),
+            }),
+            el("div", { class: "b-actual" }, formatCurrency(r.actual, symbol)),
+            el("div", { class: "b-progress meter-track" }, [
+              el("div", { class: `meter-fill ${over ? "over" : ""} ${short ? "short" : ""}`, style: `width:${pct}%` }),
+            ]),
+            el("button", {
+              class: "b-del btn btn-sm btn-danger",
+              onclick: () => {
+                if (confirm(`Delete category "${r.cat.name}"? Existing transactions in it will show as uncategorized.`)) {
+                  store.deleteCategory(r.cat.id);
+                }
+              },
+            }, [icon("Trash2", { size: 14 })]),
+          ]);
+        }),
       ]),
       el("div", { style: "display:flex;gap:8px;padding:0 20px 16px" }, [nameInput, addBtn]),
     ]);
