@@ -162,6 +162,39 @@ function draw(container) {
   if (catRows.length) renderCategoryBar("annual-cat", catRows, symbol);
 }
 
+// Inverse of the future-value formula in recalc() — solves for the level
+// monthly contribution that hits `target` in exactly `months`, given the
+// same principal and monthly rate. Returns null when the timeline is too
+// short to compute (months <= 0) or the math would divide by zero.
+function requiredMonthlyContribution(target, principal, i, months) {
+  if (months <= 0) return null;
+  if (i > 0) {
+    const growthFactor = Math.pow(1 + i, months);
+    const denom = growthFactor - 1;
+    if (denom <= 0) return null;
+    return Math.max(0, (target - principal * growthFactor) * i / denom);
+  }
+  return Math.max(0, (target - principal) / months);
+}
+
+// Inverse the other way — solves for how many years (at the current
+// principal + monthly contribution) it takes to reach `target`. Returns
+// null when it's mathematically unreachable (no principal and no
+// contribution at all — a 0% timeline that never grows).
+function yearsToReachTarget(target, principal, contrib, i) {
+  if (principal <= 0 && contrib <= 0) return null;
+  if (i > 0) {
+    const k = contrib / i;
+    const denom = principal + k;
+    if (denom <= 0) return null;
+    const x = (target + k) / denom;
+    if (x <= 1) return 0;
+    return Math.log(x) / Math.log(1 + i) / 12;
+  }
+  if (contrib <= 0) return null;
+  return (target - principal) / contrib / 12;
+}
+
 function retirementCard(symbol, liveSavingsBalance) {
   if (!retirementSavingsSeeded) {
     retirementInputs.currentSavings = String(Math.round(liveSavingsBalance));
@@ -221,13 +254,32 @@ function retirementCard(symbol, liveSavingsBalance) {
     if (target > 0) {
       const met = projected >= target;
       const pct = Math.min(100, (projected / target) * 100);
+      const suggestions = [];
+      if (!met) {
+        const suggestedContrib = requiredMonthlyContribution(target, principal, i, months);
+        if (suggestedContrib !== null) {
+          suggestions.push(`Contribute ${formatCurrency(suggestedContrib, symbol)}/month instead to hit your target by age ${retAge}.`);
+        }
+        const yearsNeeded = yearsToReachTarget(target, principal, contrib, i);
+        if (yearsNeeded !== null) {
+          // Round up, not to nearest -- "by age X" needs to guarantee the
+          // target is actually met by then, not just land on the closest
+          // year (which can undershoot by several months' worth of growth).
+          suggestions.push(`Or keep contributing ${formatCurrency(contrib, symbol)}/month and you'd reach it by age ${Math.ceil(curAge + yearsNeeded)}.`);
+        }
+      }
       result.appendChild(
         el("div", { class: "meter", style: "margin-top:14px;padding-top:14px;border-top:1px solid var(--grid);margin-bottom:0" }, [
           el("div", { class: "meter-head" }, [
-            el("span", {}, met ? "On track for your target" : "Below your target"),
-            el("span", {}, `${Math.round((projected / target) * 100)}%`),
+            el("span", {}, formatCurrency(projected, symbol)),
+            el("span", {}, `of ${formatCurrency(target, symbol)} target`),
           ]),
           el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${met ? "good" : "short"}`, style: `width:${pct}%` })]),
+          suggestions.length
+            ? el("div", { style: "margin-top:10px;display:flex;flex-direction:column;gap:4px" }, suggestions.map((s) =>
+                el("div", { class: "hint", style: "display:flex;align-items:flex-start;gap:6px" }, [icon("Lightbulb", { size: 14 }), s])
+              ))
+            : null,
         ])
       );
     }
