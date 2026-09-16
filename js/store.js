@@ -104,6 +104,17 @@ function mergeAndMigrate(raw) {
       ...merged.categories.filter((c) => c.group !== "adjustment"),
     ];
   }
+
+  // Repair: a recurring rule deleted before deleteRecurring() cleaned up
+  // after itself (or deleted on another device pre-migration) can leave
+  // behind unpaid transactions it already generated, which then keep
+  // showing on the calendar/recurring views as still due even though the
+  // rule is gone. Prune those, and the matching generatedRecurring tags, on
+  // every load so stale data self-heals instead of needing manual cleanup.
+  const recurringIds = new Set(merged.recurring.map((r) => r.id));
+  merged.transactions = merged.transactions.filter((t) => !(t.recurringId && !t.paid && !recurringIds.has(t.recurringId)));
+  merged.generatedRecurring = merged.generatedRecurring.filter((tag) => recurringIds.has(tag.split(":")[0]));
+
   return merged;
 }
 
@@ -269,6 +280,11 @@ class Store {
   }
   deleteRecurring(id) {
     this.data.recurring = this.data.recurring.filter((r) => r.id !== id);
+    // Drop unpaid transactions already generated from this rule (e.g. this
+    // month's calendar entry) so it stops showing as still due; paid ones
+    // are a real record of money spent and are left alone.
+    this.data.transactions = this.data.transactions.filter((t) => !(t.recurringId === id && !t.paid));
+    this.data.generatedRecurring = this.data.generatedRecurring.filter((tag) => !tag.startsWith(`${id}:`));
     this.save();
   }
 
