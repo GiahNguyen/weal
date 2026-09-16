@@ -309,6 +309,10 @@ input, select, textarea {
   background: var(--surface-1); color: var(--text-primary); font-size: 13.5px; font-family: inherit;
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+/* A type="date" field's actual content (MM/DD/YYYY) is much narrower than
+   a full-width row -- stretching it that wide (as happens once .form-grid
+   stacks to one column on mobile) looks oddly elongated, so cap it. */
+input[type="date"] { max-width: 200px; }
 
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
