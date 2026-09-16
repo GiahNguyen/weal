@@ -455,7 +455,12 @@ class Store {
   // needing separate point-in-time snapshots to be saved.
   accountBalance(account, asOfDate = null) {
     let bal = Number(account.opening) || 0;
-    const inRange = (t) => !asOfDate || t.date <= asOfDate;
+    // A recurring bill auto-posts as an unpaid transaction the moment its
+    // month rolls around (generateRecurringForMonth) — until it's actually
+    // paid, that money hasn't left the account, so it shouldn't count here
+    // yet. Otherwise every account's balance would silently drop the moment
+    // a bill is generated, well before it's really been paid.
+    const inRange = (t) => (!asOfDate || t.date <= asOfDate) && t.paid !== false;
     if (account.type === "bank" || account.type === "cash") {
       this.data.transactions.forEach((t) => {
         if (!inRange(t)) return;
