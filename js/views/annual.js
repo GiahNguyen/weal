@@ -4,6 +4,14 @@ import { renderCategoryBar, renderTrend, renderNetWorth } from "../charts.js";
 
 let year = new Date().getFullYear();
 
+// Kept at module scope (not local to draw()) so typed values survive a
+// year-change redraw instead of resetting every time. currentSavings only
+// gets its live default (current total savings balance) the first time the
+// card is built — after that, whatever the user typed sticks, same as
+// every other field.
+let retirementInputs = { currentAge: "", retireAge: "65", currentSavings: "", monthlyContribution: "", returnRate: "10" };
+let retirementSavingsSeeded = false;
+
 export function render(container) {
   draw(container);
 }
@@ -64,6 +72,8 @@ function draw(container) {
       ]),
     ])
   );
+
+  wrap.appendChild(retirementCard(symbol, latestNetWorth.savings));
 
   const upcoming = store.upcomingBills(60);
   wrap.appendChild(
@@ -150,6 +160,80 @@ function draw(container) {
   renderNetWorth("annual-networth", netWorthMonths, symbol);
   renderTrend("annual-trend", months, symbol);
   if (catRows.length) renderCategoryBar("annual-cat", catRows, symbol);
+}
+
+function retirementCard(symbol, liveSavingsBalance) {
+  if (!retirementSavingsSeeded) {
+    retirementInputs.currentSavings = String(Math.round(liveSavingsBalance));
+    retirementSavingsSeeded = true;
+  }
+
+  const ageInput = el("input", { type: "number", min: "0", placeholder: "e.g. 30", value: retirementInputs.currentAge });
+  const retireInput = el("input", { type: "number", min: "0", value: retirementInputs.retireAge });
+  const savingsInput = el("input", { type: "number", step: "0.01", value: retirementInputs.currentSavings });
+  const contribInput = el("input", { type: "number", step: "0.01", value: retirementInputs.monthlyContribution });
+  const rateInput = el("input", { type: "number", step: "0.1", value: retirementInputs.returnRate });
+
+  const result = el("div", { style: "margin-top:16px;padding-top:16px;border-top:1px solid var(--grid)" });
+
+  function recalc() {
+    retirementInputs = {
+      currentAge: ageInput.value, retireAge: retireInput.value, currentSavings: savingsInput.value,
+      monthlyContribution: contribInput.value, returnRate: rateInput.value,
+    };
+
+    const curAge = parseFloat(ageInput.value);
+    const retAge = parseFloat(retireInput.value);
+    const principal = parseFloat(savingsInput.value) || 0;
+    const contrib = parseFloat(contribInput.value) || 0;
+    const ratePct = parseFloat(rateInput.value);
+
+    result.innerHTML = "";
+    if (!curAge || !retAge || retAge <= curAge || Number.isNaN(ratePct)) {
+      result.appendChild(el("div", { class: "hint" }, "Enter your current age, retirement age, and expected return to see a projection."));
+      return;
+    }
+
+    const months = (retAge - curAge) * 12;
+    const i = ratePct / 100 / 12;
+    // Monthly-compounding future value of a lump sum plus a level monthly
+    // contribution — the standard annuity-due-less formula (i === 0 falls
+    // back to plain addition so a 0% return doesn't divide by zero).
+    const projected = i > 0
+      ? principal * Math.pow(1 + i, months) + contrib * ((Math.pow(1 + i, months) - 1) / i)
+      : principal + contrib * months;
+    const contributed = principal + contrib * months;
+    const growth = projected - contributed;
+
+    result.append(
+      el("div", { style: "display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:14px" }, [
+        el("span", { class: "label" }, `Projected balance at age ${retAge}`),
+        el("span", { class: "amount-in", style: "font-weight:700;font-size:22px" }, formatCurrency(projected, symbol)),
+      ]),
+      el("div", { style: "display:flex;gap:28px;flex-wrap:wrap" }, [
+        breakdownItem("PiggyBank", "Total Contributed", contributed, symbol),
+        breakdownItem("TrendingUp", "Investment Growth", growth, symbol),
+      ])
+    );
+  }
+
+  [ageInput, retireInput, savingsInput, contribInput, rateInput].forEach((inp) => inp.addEventListener("input", recalc));
+  recalc();
+
+  return el("div", { class: "card", style: "margin-top:16px" }, [
+    el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Sunset", { size: 15 }), "Retirement Calculator"]),
+    el("div", { class: "form-grid" }, [
+      el("div", {}, [el("label", {}, "Current Age"), ageInput]),
+      el("div", {}, [el("label", {}, "Retirement Age"), retireInput]),
+    ]),
+    el("div", { class: "form-grid", style: "margin-top:12px" }, [
+      el("div", {}, [el("label", {}, "Current Retirement Savings"), savingsInput]),
+      el("div", {}, [el("label", {}, "Monthly Contribution"), contribInput]),
+    ]),
+    el("div", { style: "margin-top:12px;max-width:220px" }, [el("label", {}, "Annual Return Rate (%)"), rateInput]),
+    el("p", { class: "hint", style: "margin-top:8px" }, "10–12% is a good place to start — that's roughly what the S&P 500 has averaged annually over the last 30 years."),
+    result,
+  ]);
 }
 
 function breakdownItem(iconName, label, value, symbol) {
