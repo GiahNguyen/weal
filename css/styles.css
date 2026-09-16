@@ -299,6 +299,7 @@ tr:last-child td { border-bottom: none; }
 .meter-fill { height: 100%; border-radius: 5px; background: var(--blue); }
 .meter-fill.over { background: var(--red); }
 .meter-fill.short { background: var(--yellow); }
+.meter-fill.good { background: var(--green); }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-grid.full { grid-template-columns: 1fr; }

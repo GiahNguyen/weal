@@ -219,12 +219,15 @@ function retirementCard(symbol, liveSavingsBalance) {
 
     const target = parseMoney(targetInput.value);
     if (target > 0) {
-      const gap = projected - target;
-      const met = gap >= 0;
+      const met = projected >= target;
+      const pct = Math.min(100, (projected / target) * 100);
       result.appendChild(
-        el("div", { style: "display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--grid)" }, [
-          el("span", { class: "label" }, met ? "Ahead of your target by" : "Short of your target by"),
-          el("span", { class: met ? "amount-in" : "amount-out", style: "font-weight:700;font-size:16px" }, formatCurrency(Math.abs(gap), symbol)),
+        el("div", { class: "meter", style: "margin-top:14px;padding-top:14px;border-top:1px solid var(--grid);margin-bottom:0" }, [
+          el("div", { class: "meter-head" }, [
+            el("span", {}, met ? "On track for your target" : "Below your target"),
+            el("span", {}, `${Math.round((projected / target) * 100)}%`),
+          ]),
+          el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${met ? "good" : "short"}`, style: `width:${pct}%` })]),
         ])
       );
     }
