@@ -86,7 +86,7 @@ export function render(container, ctx) {
   }
 
   wrap.append(
-    el("div", { class: "toolbar" }, [el("div"), el("button", { class: "btn btn-primary", onclick: openForm }, [icon("Plus", { size: 15 }), " Add Goal"])]),
+    el("div", { class: "toolbar" }, [el("div"), el("button", { class: "btn btn-primary", onclick: () => openForm() }, [icon("Plus", { size: 15 }), " Add Goal"])]),
     grid
   );
   container.appendChild(wrap);
