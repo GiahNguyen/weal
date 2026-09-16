@@ -56,25 +56,30 @@ export function render(container, ctx) {
         list.appendChild(editRow(note));
         return;
       }
-      const row = el("div", { class: "section-row" }, [
+      const row = el("div", { class: "section-row", style: "flex-direction:column;align-items:stretch;gap:8px" }, [
+        el("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:10px" }, [
+          el("div", { style: "display:flex;align-items:center;gap:8px" }, [
+            typePill(note.type),
+            el("span", { class: "hint", style: "white-space:nowrap" }, new Date(note.createdAt).toLocaleDateString()),
+          ]),
+          el("div", { style: "display:flex;gap:6px;flex-shrink:0" }, [
+            el("button", {
+              class: "btn btn-sm",
+              onclick: () => { editingId = note.id; draw(); },
+            }, [icon("Pencil", { size: 14 })]),
+            el("button", {
+              class: "btn btn-sm",
+              onclick: () => { store.updateBugNote(note.id, { resolved: !note.resolved }); draw(); },
+            }, note.resolved ? "Reopen" : "Resolve"),
+            el("button", {
+              class: "pill-remove",
+              onclick: () => { store.deleteBugNote(note.id); draw(); },
+            }, [icon("X", { size: 14 })]),
+          ]),
+        ]),
         el("div", {
-          class: "section-row-main",
           style: note.resolved ? "text-decoration:line-through;color:var(--text-muted)" : "",
         }, note.text),
-        typePill(note.type),
-        el("span", { class: "hint", style: "white-space:nowrap" }, new Date(note.createdAt).toLocaleDateString()),
-        el("button", {
-          class: "btn btn-sm",
-          onclick: () => { editingId = note.id; draw(); },
-        }, [icon("Pencil", { size: 14 })]),
-        el("button", {
-          class: "btn btn-sm",
-          onclick: () => { store.updateBugNote(note.id, { resolved: !note.resolved }); draw(); },
-        }, note.resolved ? "Reopen" : "Resolve"),
-        el("button", {
-          class: "pill-remove",
-          onclick: () => { store.deleteBugNote(note.id); draw(); },
-        }, [icon("X", { size: 14 })]),
       ]);
       list.appendChild(row);
     });
