@@ -237,6 +237,7 @@ th { text-align: left; color: var(--text-muted); font-weight: 600; font-size: 12
 td { padding: 9px 10px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
 tr:last-child td { border-bottom: none; }
 .table-wrap { overflow-x: auto; }
+.tx-card-list { display: none; }
 .row-clickable { cursor: pointer; }
 .row-clickable:hover { background: var(--plane); }
 .amount-in { color: var(--success-text); }
@@ -413,6 +414,20 @@ input[type="date"] { max-width: 200px; }
   .cal-item { font-size: clamp(7px, 2vw, 11px); padding: clamp(1px, 0.4vw, 2px) clamp(2px, 0.8vw, 5px); gap: clamp(1px, 0.4vw, 4px); border-radius: clamp(3px, 1vw, 5px); }
   .cal-item-amt { display: none; }
   @media (min-width: 480px) { .cal-item-amt { display: inline; } }
+
+  /* Transactions: a 7-column table of real, variable-length text
+     (category names, descriptions) can't be shrunk to fit a phone width
+     legibly the way the calendar's short labels could, so mobile gets a
+     stacked card list instead of the table, not a smaller version of it. */
+  .tx-table-wrap { display: none; }
+  .tx-card-list { display: flex; flex-direction: column; }
+  .tx-card { padding: 12px 16px; border-bottom: 1px solid var(--grid); display: flex; flex-direction: column; gap: 4px; }
+  .tx-card:last-child { border-bottom: none; }
+  .tx-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 600; font-size: 14px; }
+  .tx-card-cat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tx-card-meta { font-size: 12px; color: var(--text-muted); }
+  .tx-card-desc { font-size: 12.5px; color: var(--text-secondary); }
+  .tx-card-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
 
   .mobile-nav {
     display: flex;

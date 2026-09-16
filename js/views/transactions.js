@@ -24,9 +24,15 @@ export function render(container, ctx) {
       return;
     }
 
+    // Rendered twice -- a normal table for desktop, and a stacked card list
+    // for mobile (toggled by CSS media query, .tx-table-wrap vs .tx-card-list)
+    // -- because a 7-column table of real, variable-length text (category
+    // names, descriptions) can't be shrunk to fit a phone width the way the
+    // calendar's short truncated labels could; it needs a different layout,
+    // not smaller fonts.
     tableHost.appendChild(
       el("div", { class: "card" }, [
-        el("div", { class: "table-wrap" }, [
+        el("div", { class: "table-wrap tx-table-wrap" }, [
           el("table", {}, [
             el("thead", {}, [el("tr", {}, ["Date", "Category", "Account", "Person", "Description", "Amount", ""].map((h) => el("th", {}, h)))]),
             el("tbody", {}, rows.map((t) => {
@@ -49,6 +55,25 @@ export function render(container, ctx) {
             })),
           ]),
         ]),
+        el("div", { class: "tx-card-list" }, rows.map((t) => {
+          const cat = store.category(t.category);
+          const isAdjustment = cat?.group === "adjustment";
+          const amt = amountDisplay(t.amount, cat?.group, symbol);
+          const meta = [formatDate(t.date), t.account, t.person].filter(Boolean).join(" · ");
+          return el("div", { class: "tx-card" }, [
+            el("div", { class: "tx-card-top" }, [
+              el("div", { class: "tx-card-cat" }, cat?.name || "—"),
+              el("div", { class: amt.cls }, amt.text),
+            ]),
+            el("div", { class: "tx-card-meta" }, meta),
+            t.description ? el("div", { class: "tx-card-desc" }, t.description) : null,
+            el("div", { class: "tx-card-actions" }, [
+              isAdjustment
+                ? el("button", { class: "btn btn-sm btn-danger", onclick: () => { if (confirm("Remove this balance adjustment?")) store.deleteTransaction(t.id); } }, [icon("Trash2", { size: 14 })])
+                : el("button", { class: "btn btn-sm", onclick: () => openTransactionModal(t) }, "Edit"),
+            ]),
+          ]);
+        })),
       ])
     );
   }
