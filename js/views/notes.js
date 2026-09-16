@@ -40,6 +40,7 @@ export function render(container, ctx) {
   ]);
 
   const list = el("div", { class: "section-block" });
+  let editingId = null;
 
   function draw() {
     list.innerHTML = "";
@@ -51,6 +52,10 @@ export function render(container, ctx) {
     }
 
     notes.forEach((note) => {
+      if (note.id === editingId) {
+        list.appendChild(editRow(note));
+        return;
+      }
       const row = el("div", { class: "section-row" }, [
         el("div", {
           class: "section-row-main",
@@ -58,6 +63,10 @@ export function render(container, ctx) {
         }, note.text),
         typePill(note.type),
         el("span", { class: "hint", style: "white-space:nowrap" }, new Date(note.createdAt).toLocaleDateString()),
+        el("button", {
+          class: "btn btn-sm",
+          onclick: () => { editingId = note.id; draw(); },
+        }, [icon("Pencil", { size: 14 })]),
         el("button", {
           class: "btn btn-sm",
           onclick: () => { store.updateBugNote(note.id, { resolved: !note.resolved }); draw(); },
@@ -69,6 +78,30 @@ export function render(container, ctx) {
       ]);
       list.appendChild(row);
     });
+  }
+
+  function editRow(note) {
+    const editText = el("textarea", { rows: "3", style: "flex:1" }, note.text);
+    const editType = el("select", { style: "width:130px" }, Object.keys(TYPES).map((key) =>
+      el("option", { value: key, selected: note.type === key ? "selected" : null }, TYPES[key].label)
+    ));
+    const save = () => {
+      const text = editText.value.trim();
+      if (!text) return;
+      store.updateBugNote(note.id, { text, type: editType.value });
+      editingId = null;
+      draw();
+    };
+    return el("div", { class: "section-row", style: "align-items:flex-start" }, [
+      editText,
+      el("div", { style: "display:flex;flex-direction:column;gap:6px" }, [
+        editType,
+        el("div", { style: "display:flex;gap:6px" }, [
+          el("button", { class: "btn btn-sm btn-primary", type: "button", onclick: save }, "Save"),
+          el("button", { class: "btn btn-sm", type: "button", onclick: () => { editingId = null; draw(); } }, "Cancel"),
+        ]),
+      ]),
+    ]);
   }
 
   wrap.append(
