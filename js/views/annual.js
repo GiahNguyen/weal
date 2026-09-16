@@ -9,7 +9,7 @@ let year = new Date().getFullYear();
 // gets its live default (current total savings balance) the first time the
 // card is built — after that, whatever the user typed sticks, same as
 // every other field.
-let retirementInputs = { currentAge: "", retireAge: "65", currentSavings: "", monthlyContribution: "", returnRate: "10" };
+let retirementInputs = { currentAge: "", retireAge: "65", currentSavings: "", monthlyContribution: "", returnRate: "10", targetBalance: "" };
 let retirementSavingsSeeded = false;
 
 export function render(container) {
@@ -173,13 +173,14 @@ function retirementCard(symbol, liveSavingsBalance) {
   const savingsInput = el("input", { type: "number", step: "0.01", value: retirementInputs.currentSavings });
   const contribInput = el("input", { type: "number", step: "0.01", value: retirementInputs.monthlyContribution });
   const rateInput = el("input", { type: "number", step: "0.1", value: retirementInputs.returnRate });
+  const targetInput = el("input", { type: "number", step: "0.01", placeholder: "Optional", value: retirementInputs.targetBalance });
 
   const result = el("div", { style: "margin-top:16px;padding-top:16px;border-top:1px solid var(--grid)" });
 
   function recalc() {
     retirementInputs = {
       currentAge: ageInput.value, retireAge: retireInput.value, currentSavings: savingsInput.value,
-      monthlyContribution: contribInput.value, returnRate: rateInput.value,
+      monthlyContribution: contribInput.value, returnRate: rateInput.value, targetBalance: targetInput.value,
     };
 
     const curAge = parseFloat(ageInput.value);
@@ -215,9 +216,21 @@ function retirementCard(symbol, liveSavingsBalance) {
         breakdownItem("TrendingUp", "Investment Growth", growth, symbol),
       ])
     );
+
+    const target = parseFloat(targetInput.value) || 0;
+    if (target > 0) {
+      const gap = projected - target;
+      const met = gap >= 0;
+      result.appendChild(
+        el("div", { style: "display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--grid)" }, [
+          el("span", { class: "label" }, met ? "Ahead of your target by" : "Short of your target by"),
+          el("span", { class: met ? "amount-in" : "amount-out", style: "font-weight:700;font-size:16px" }, formatCurrency(Math.abs(gap), symbol)),
+        ])
+      );
+    }
   }
 
-  [ageInput, retireInput, savingsInput, contribInput, rateInput].forEach((inp) => inp.addEventListener("input", recalc));
+  [ageInput, retireInput, savingsInput, contribInput, rateInput, targetInput].forEach((inp) => inp.addEventListener("input", recalc));
   recalc();
 
   return el("div", { class: "card", style: "margin-top:16px" }, [
@@ -234,7 +247,10 @@ function retirementCard(symbol, liveSavingsBalance) {
       ]),
       el("div", {}, [el("label", {}, "Monthly Contribution"), contribInput]),
     ]),
-    el("div", { style: "margin-top:12px;max-width:220px" }, [el("label", {}, "Annual Return Rate (%)"), rateInput]),
+    el("div", { class: "form-grid", style: "margin-top:12px" }, [
+      el("div", {}, [el("label", {}, "Annual Return Rate (%)"), rateInput]),
+      el("div", {}, [el("label", {}, "Target Retirement Balance"), targetInput]),
+    ]),
     el("p", { class: "hint", style: "margin-top:8px" }, "10–12% is a good place to start — that's roughly what the S&P 500 has averaged annually over the last 30 years."),
     result,
   ]);
