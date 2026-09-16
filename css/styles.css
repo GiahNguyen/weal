@@ -387,6 +387,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue); outl
   .main { padding-bottom: 78px; }
   .fab { bottom: 86px; }
 
+  /* Paired fields (Date/Amount, Target/Already Saved, etc.) stack instead
+     of sitting side by side -- a native type="date" input has a wide
+     intrinsic minimum width on mobile browsers that doesn't shrink to fit
+     a narrow half-column, so it was overflowing into the field next to it. */
+  .form-grid { grid-template-columns: 1fr; }
+
   .mobile-nav {
     display: flex;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 120;
