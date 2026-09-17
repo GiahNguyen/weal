@@ -46,10 +46,19 @@ export function render(container, ctx) {
                   : null,
               ]),
               el("div", { class: `section-row-amount ${bal < 0 ? "amount-out" : "amount-in"}` }, formatCurrency(bal, symbol)),
-              reconcilable ? el("div", { style: "display:flex;gap:6px;margin-left:12px" }, [
-                el("button", { class: "btn btn-sm", onclick: () => openReconcileModal(a) }, "Reconcile"),
-                el("button", { class: "btn btn-sm btn-danger", onclick: () => { if (confirm(`Delete "${a.name}"?`)) store.deleteAccount(a.id); } }, [icon("Trash2", { size: 14 })]),
-              ]) : null,
+              el("div", { style: "display:flex;gap:6px;margin-left:12px" }, [
+                reconcilable ? el("button", { class: "btn btn-sm", onclick: () => openReconcileModal(a) }, "Reconcile") : null,
+                el("button", {
+                  class: "btn btn-sm btn-danger", onclick: () => {
+                    const msg = reconcilable
+                      ? `Delete "${a.name}"?`
+                      : `Delete "${a.name}"? Its linked category will be removed too, and any existing transactions in it will show as uncategorized.`;
+                    if (!confirm(msg)) return;
+                    store.deleteAccount(a.id);
+                    if (a.categoryId) store.deleteCategory(a.categoryId);
+                  },
+                }, [icon("Trash2", { size: 14 })]),
+              ]),
             ]);
           })),
         ])
@@ -152,7 +161,12 @@ export function render(container, ctx) {
       el("div", {}, [el("label", {}, "Account Name"), el("input", { type: "text", name: "name", required: true })]),
       el("div", { style: "margin-top:12px" }, [
         el("label", {}, "Type"),
-        el("select", { name: "type" }, [el("option", { value: "bank" }, "Bank Account"), el("option", { value: "cash" }, "Cash")]),
+        el("select", { name: "type" }, [
+          el("option", { value: "bank" }, "Bank Account"),
+          el("option", { value: "cash" }, "Cash"),
+          el("option", { value: "saving" }, "Savings"),
+          el("option", { value: "debt" }, "Debt"),
+        ]),
       ]),
       el("div", { style: "margin-top:12px" }, [el("label", {}, "Opening Balance"), moneyInput({ name: "opening", value: "0" })]),
     ]);
@@ -166,7 +180,20 @@ export function render(container, ctx) {
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const fd = new FormData(form);
-      store.addAccount({ name: fd.get("name"), type: fd.get("type"), opening: parseMoney(fd.get("opening")) });
+      const name = fd.get("name");
+      const type = fd.get("type");
+      const opening = parseMoney(fd.get("opening"));
+      if (type === "saving" || type === "debt") {
+        // Debt/saving accounts track their balance from transactions tagged
+        // with a matching category (see store.accountBalance) rather than a
+        // direct account name match like bank/cash — so adding one here also
+        // needs a paired category, linked by categoryId, for it to ever move.
+        const categoryId = uid();
+        store.addCategory({ id: categoryId, name, group: type, tag: null });
+        store.addAccount({ name, type, opening, categoryId, ...(type === "saving" ? { investment: false } : {}) });
+      } else {
+        store.addAccount({ name, type, opening });
+      }
       backdrop.remove();
       draw();
     });
@@ -178,7 +205,7 @@ export function render(container, ctx) {
   wrap.append(
     el("div", { class: "toolbar" }, [
       el("p", { class: "hint", style: "margin:0" }, "Bank/cash balances: use Reconcile to correct drift from untracked cash or income — it adds a visible adjustment transaction instead of silently editing a number. Debt and savings accounts track automatically from transactions tagged with their matching category."),
-      el("button", { class: "btn btn-primary", onclick: openForm }, [icon("Plus", { size: 15 }), " Add Bank/Cash Account"]),
+      el("button", { class: "btn btn-primary", onclick: openForm }, [icon("Plus", { size: 15 }), " Add Account"]),
     ]),
     groups
   );
