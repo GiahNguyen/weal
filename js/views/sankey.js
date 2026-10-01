@@ -1,11 +1,10 @@
 // Monarch-style cash-flow diagram: income sources -> total income -> where it
 // went (spending categories + whatever was left). Hand-rolled SVG so it needs
 // no extra library; sized by viewBox so it scales to the card width.
-const W = 760, NODE_W = 14, PAD = 12, LABEL_W = 215;
+const NODE_W = 14, PAD = 12, FLOW_W = 330, CHAR_W = 7.2;
 const COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#4a3aa7", "#e34948", "#898781"];
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const clip = (s) => (s.length > 22 ? s.slice(0, 21) + "…" : s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
 function layoutColumn(items, total, height, gap) {
@@ -47,7 +46,11 @@ export function sankeySVG(income, spending, fmt) {
   const H = Math.max(320, Math.max(left.length, right.length) * 44);
   const L = layoutColumn(left, flow, H, PAD);
   const R = layoutColumn(right, flow, H, PAD);
-  const midX = (W - NODE_W) / 2, rightX = W - NODE_W - LABEL_W, leftX = LABEL_W;
+  // Size each label column to its longest "name amount" label so nothing is cut off.
+  const labelW = (col) => Math.ceil(Math.max(...col.map((n) => (n.name.length + fmt(n.value).length + 1) * CHAR_W)) + 24);
+  const leftX = labelW(L), rightLabelW = labelW(R);
+  const W = leftX + FLOW_W + NODE_W + rightLabelW + NODE_W;
+  const midX = leftX + NODE_W + FLOW_W / 2 - NODE_W / 2, rightX = W - NODE_W - rightLabelW;
   let svg = "";
 
   // Flows converge on / fan out from the middle bar, stacked in order.
@@ -57,7 +60,7 @@ export function sankeySVG(income, spending, fmt) {
     const bh = (n.value / flow) * H;
     svg += band(leftX + NODE_W, n.y, n.h, midX, cy, bh, color);
     svg += `<rect x="${leftX}" y="${n.y}" width="${NODE_W}" height="${n.h}" rx="3" fill="${color}"/>`;
-    svg += `<text x="${leftX - 8}" y="${n.y + n.h / 2}" text-anchor="end" dominant-baseline="middle">${esc(clip(n.name))} <tspan class="sk-amt">${esc(fmt(n.value))}</tspan></text>`;
+    svg += `<text x="${leftX - 8}" y="${n.y + n.h / 2}" text-anchor="end" dominant-baseline="middle">${esc(n.name)} <tspan class="sk-amt">${esc(fmt(n.value))}</tspan></text>`;
     cy += bh;
   });
   svg += `<rect x="${midX}" y="0" width="${NODE_W}" height="${H}" rx="3" fill="#52514e"/>`;
@@ -67,7 +70,7 @@ export function sankeySVG(income, spending, fmt) {
     const bh = (n.value / flow) * H;
     svg += band(midX + NODE_W, cy, bh, rightX, n.y, n.h, color);
     svg += `<rect x="${rightX}" y="${n.y}" width="${NODE_W}" height="${n.h}" rx="3" fill="${color}"/>`;
-    svg += `<text x="${rightX + NODE_W + 8}" y="${n.y + n.h / 2}" dominant-baseline="middle">${esc(clip(n.name))} <tspan class="sk-amt">${esc(fmt(n.value))}</tspan></text>`;
+    svg += `<text x="${rightX + NODE_W + 8}" y="${n.y + n.h / 2}" dominant-baseline="middle">${esc(n.name)} <tspan class="sk-amt">${esc(fmt(n.value))}</tspan></text>`;
     cy += bh;
   });
   return `<svg class="sankey" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cash flow: income to spending">${svg}</svg>`;
