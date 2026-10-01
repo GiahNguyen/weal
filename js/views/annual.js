@@ -1,6 +1,7 @@
 import { store } from "../store.js";
-import { el, formatCurrency, formatDate, dateToISO, wireDropdownToggle, icon, moneyInput, parseMoney } from "../utils.js";
+import { el, formatCurrency, wireDropdownToggle, icon, moneyInput, parseMoney } from "../utils.js";
 import { renderCategoryBar, renderTrend, renderNetWorth } from "../charts.js";
+import { sankeySVG } from "./sankey.js";
 
 let year = new Date().getFullYear();
 
@@ -94,28 +95,6 @@ function draw(container) {
     ])
   );
 
-  const upcoming = store.upcomingBills(60);
-  wrap.appendChild(
-    el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
-      el("div", { class: "card" }, [
-        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("LineChart", { size: 15 }), `Income vs. Spending — ${year}`]),
-        el("div", { class: "chart-box" }, [el("canvas", { id: "annual-trend" })]),
-      ]),
-      el("div", { class: "card" }, [
-        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Receipt", { size: 15 }), "Upcoming Payments (60 days)"]),
-        upcoming.length
-          ? el("div", { class: "table-wrap" }, [el("table", {}, [el("tbody", {}, upcoming.slice(0, 10).map(({ r, date }) =>
-              el("tr", {}, [
-                el("td", {}, r.name),
-                el("td", { class: "muted" }, formatDate(dateToISO(date))),
-                el("td", { style: "text-align:right" }, formatCurrency(r.amount, symbol)),
-              ])
-            ))])])
-          : el("div", { class: "empty-state" }, "Nothing scheduled."),
-      ]),
-    ])
-  );
-
   const catRows = [];
   ["expense", "bill", "debt", "saving"].forEach((g) => {
     store.categoryActualsForYear(year, g).forEach((amount, id) => {
@@ -132,22 +111,23 @@ function draw(container) {
   });
   incomeRows.sort((a, b) => b.amount - a.amount);
 
+  const flowSVG = sankeySVG(incomeRows, catRows, (v) => formatCurrency(v, symbol));
+  wrap.appendChild(
+    el("div", { class: "card", style: "margin-top:16px" }, [
+      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("GitFork", { size: 15 }), `Cash Flow — ${year}`]),
+      flowSVG ? el("div", { html: flowSVG }) : el("div", { class: "empty-state" }, "No income or spending recorded yet."),
+    ])
+  );
+
   wrap.appendChild(
     el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
       el("div", { class: "card" }, [
-        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("PieChart", { size: 15 }), "Spending by Category"]),
-        catRows.length ? el("div", { class: "chart-box" }, [el("canvas", { id: "annual-cat" })]) : el("div", { class: "empty-state" }, "No spending recorded yet."),
+        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("LineChart", { size: 15 }), `Income vs. Spending — ${year}`]),
+        el("div", { class: "chart-box" }, [el("canvas", { id: "annual-trend" })]),
       ]),
       el("div", { class: "card" }, [
-        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Wallet", { size: 15 }), "Income by Source"]),
-        incomeRows.length
-          ? el("div", { class: "table-wrap" }, [
-              el("table", {}, [
-                el("thead", {}, [el("tr", {}, ["Source", "Total"].map((h) => el("th", {}, h)))]),
-                el("tbody", {}, incomeRows.map((r) => el("tr", {}, [el("td", {}, r.name), el("td", { class: "amount-in" }, formatCurrency(r.amount, symbol))]))),
-              ]),
-            ])
-          : el("div", { class: "empty-state" }, "No income recorded yet."),
+        el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("PieChart", { size: 15 }), "Spending by Category"]),
+        catRows.length ? el("div", { class: "chart-box" }, [el("canvas", { id: "annual-cat" })]) : el("div", { class: "empty-state" }, "No spending recorded yet."),
       ]),
     ])
   );

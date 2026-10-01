@@ -49,6 +49,33 @@ function renderReportsTab(wrap, container) {
   reports.render(reportsRoot, { mKey: reportsMKey });
 }
 
+// Adding a second person is what reveals the Split tab in the sidebar.
+// ("Combined" is the shared bucket, not a person, so it doesn't count.)
+function householdCard(container) {
+  const people = store.data.people;
+  const input = el("input", { type: "text", placeholder: "Add a person…", style: "width:200px" });
+  const add = () => { const n = input.value.trim(); if (n) { store.addPerson(n); render(container); } };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+  return el("div", { class: "card", style: "margin-top:16px" }, [
+    el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Users", { size: 15 }), "Household"]),
+    el("p", { class: "hint" }, "Add a partner or housemate to tag transactions to them. The Split tab appears once there's more than one person."),
+    el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, people.map((p) =>
+      el("span", { class: "pill pill-need", style: "display:inline-flex;align-items:center;gap:6px" }, [
+        p,
+        people.length > 1
+          ? el("button", {
+              class: "pill-remove", title: `Remove ${p}`,
+              onclick: () => {
+                if (confirm(`Remove ${p}? Their past transactions are kept.`)) { store.deletePerson(p); render(container); }
+              },
+            }, [icon("X", { size: 11 })])
+          : null,
+      ])
+    )),
+    el("div", { style: "margin-top:12px;display:flex;gap:8px" }, [input, el("button", { class: "btn btn-sm", onclick: add }, "Add")]),
+  ]);
+}
+
 function renderNotesTab(wrap, container) {
   const notesRoot = el("div", {});
   wrap.appendChild(notesRoot);
@@ -80,6 +107,8 @@ function renderGeneralTab(wrap, container) {
       el("div", { class: "form-grid", style: "margin-top:12px" }, [pctInput("Savings & Debt %", "savePct"), el("div")]),
     ])
   );
+
+  wrap.appendChild(householdCard(container));
 
   const catList = el("div", {});
   function drawCats() {

@@ -1,6 +1,5 @@
 import { store } from "../store.js";
-import { el, formatCurrency, formatDate, monthLabel, dateToISO, amountDisplay, icon, todayISO, toCSV, downloadFile } from "../utils.js";
-import { renderCategoryBar, renderTrend } from "../charts.js";
+import { el, formatCurrency, formatDate, monthLabel, amountDisplay, icon, todayISO, toCSV, downloadFile } from "../utils.js";
 import { openTransactionModal } from "./transactionForm.js";
 
 export function render(container, ctx) {
@@ -8,16 +7,6 @@ export function render(container, ctx) {
   const symbol = store.data.settings.symbol;
   const totals = store.totalsForMonth(mKey);
 
-  const catRows = [];
-  ["expense", "bill", "debt", "saving"].forEach((g) => {
-    store.categoryActuals(mKey, g).forEach((amount, id) => {
-      const cat = store.category(id);
-      if (cat) catRows.push({ name: cat.name, amount });
-    });
-  });
-  catRows.sort((a, b) => b.amount - a.amount);
-
-  const upcoming = store.upcomingBills(14);
   // "Recent" means closest to today going backward — future-dated recurring
   // bills already generated for later in this month (e.g. a rent charge on
   // the 22nd viewed on the 11th) belong in Upcoming Bills, not here, even
@@ -42,23 +31,9 @@ export function render(container, ctx) {
         statTile("Savings + Debt", totals.debt + totals.saving, symbol, "PiggyBank", "violet"),
       ]),
       balancesCard(symbol),
-      el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
-        el("div", { class: "card" }, [
-          el("h3", {}, "Top Categories"),
-          el("div", { class: "chart-box" }, [el("canvas", { id: "chart-cat" })]),
-        ]),
-        upcomingBillsBlock(upcoming, symbol),
-      ]),
-      el("div", { class: "card", style: "margin-top:16px" }, [
-        el("h3", {}, "Income vs. Spending — last 6 months"),
-        el("div", { class: "chart-box" }, [el("canvas", { id: "chart-trend" })]),
-      ]),
       recentTransactionsBlock(recentTx, symbol),
     ])
   );
-
-  renderCategoryBar("chart-cat", catRows, symbol);
-  renderTrend("chart-trend", store.monthlyTrend(6), symbol);
 }
 
 // Combines the summary stats (not just transactions, unlike the Transactions
@@ -153,24 +128,6 @@ function balanceRow(iconName, label, value, symbol) {
     el("div", { class: "row-icon" }, [icon(iconName, { size: 16 })]),
     el("div", { class: "section-row-main" }, [el("div", { class: "section-row-title" }, label)]),
     el("div", { class: `section-row-amount ${value < 0 ? "amount-out" : "amount-in"}` }, formatCurrency(value, symbol)),
-  ]);
-}
-
-function upcomingBillsBlock(upcoming, symbol) {
-  return el("div", { class: "section-block" }, [
-    el("div", { class: "section-block-header" }, ["Upcoming Bills (14 days)"]),
-    upcoming.length
-      ? el("div", {}, upcoming.slice(0, 8).map(({ r, date }) =>
-          el("div", { class: "section-row" }, [
-            el("div", { class: "row-icon" }, [icon("Receipt", { size: 16 })]),
-            el("div", { class: "section-row-main" }, [
-              el("div", { class: "section-row-title" }, r.name),
-              el("div", { class: "section-row-sub" }, formatDate(dateToISO(date))),
-            ]),
-            el("div", { class: "section-row-amount" }, formatCurrency(r.amount, symbol)),
-          ])
-        ))
-      : el("div", { class: "empty-state" }, "Nothing due soon."),
   ]);
 }
 
