@@ -15,6 +15,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.goto("http://localhost:8787", { waitUntil: "networkidle" });
   await page.waitForSelector("text=Overview", { timeout: 5000 });
   await page.click('.nav-link[data-route="annual"]');
+  await page.click('.settings-tab:has-text("Retirement")');
   await page.waitForTimeout(400);
 
   const card = page.locator(".card", { has: page.getByText("Retirement Calculator") });

@@ -40,6 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
   // --- Retirement calculator: verify money fields format, age/rate fields don't ---
   await page.click('.nav-link[data-route="annual"]');
+  await page.click('.settings-tab:has-text("Retirement")');
   await page.waitForTimeout(400);
   const card = page.locator(".card", { has: page.getByText("Retirement Calculator") });
   const savingsInput = card.locator("label:has-text('Current Retirement Savings') + input");

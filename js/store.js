@@ -418,9 +418,21 @@ class Store {
     return this.data.categories.find((c) => c.id === id);
   }
 
+  // Recurring rules generate the whole month's transactions up front, so a
+  // rent charge dated the 22nd already exists on the 11th. Until its date
+  // arrives (or it's marked paid early) it's still just upcoming, and
+  // shouldn't count toward totals or category actuals.
+  isPending(t) {
+    return !!t.recurringId && !t.paid && t.date > dateToISO(new Date());
+  }
+
+  actualTransactionsForMonth(mKey) {
+    return this.transactionsForMonth(mKey).filter((t) => !this.isPending(t));
+  }
+
   totalsForMonth(mKey) {
     const totals = { income: 0, expense: 0, bill: 0, debt: 0, saving: 0 };
-    this.transactionsForMonth(mKey).forEach((t) => {
+    this.actualTransactionsForMonth(mKey).forEach((t) => {
       const cat = this.category(t.category);
       const group = cat?.group || t.type;
       if (totals[group] !== undefined) totals[group] += Number(t.amount) || 0;
@@ -431,7 +443,7 @@ class Store {
 
   categoryActuals(mKey, group) {
     const sums = new Map();
-    this.transactionsForMonth(mKey).forEach((t) => {
+    this.actualTransactionsForMonth(mKey).forEach((t) => {
       const cat = this.category(t.category);
       if (!cat || cat.group !== group) return;
       sums.set(cat.id, (sums.get(cat.id) || 0) + (Number(t.amount) || 0));
@@ -441,7 +453,7 @@ class Store {
 
   needsWantsSavings(mKey) {
     const result = { need: 0, want: 0, saveDebt: 0 };
-    this.transactionsForMonth(mKey).forEach((t) => {
+    this.actualTransactionsForMonth(mKey).forEach((t) => {
       const cat = this.category(t.category);
       if (!cat) return;
       if (cat.group === "expense" || cat.group === "bill") {
@@ -457,7 +469,7 @@ class Store {
   coupleSplit(mKey) {
     const byPerson = {};
     this.data.people.forEach((p) => (byPerson[p] = { income: 0, spending: 0 }));
-    this.transactionsForMonth(mKey).forEach((t) => {
+    this.actualTransactionsForMonth(mKey).forEach((t) => {
       const cat = this.category(t.category);
       if (!cat) return;
       const p = t.person || "Combined";

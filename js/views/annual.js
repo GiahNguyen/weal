@@ -12,13 +12,33 @@ let year = new Date().getFullYear();
 let retirementInputs = { currentAge: "", retireAge: "65", currentSavings: "", monthlyContribution: "", returnRate: "10", targetBalance: "" };
 let retirementSavingsSeeded = false;
 
+// Module scope so the selected sub-tab survives store-change re-renders.
+let activeTab = "overview";
+const TABS = [
+  { key: "overview", label: "Overview", icon: "TrendingUp" },
+  { key: "retirement", label: "Retirement", icon: "Sunset" },
+];
+
 export function render(container) {
   draw(container);
+}
+
+function tabBar(container) {
+  return el("div", { class: "settings-tabs" }, TABS.map((t) =>
+    el("button", {
+      type: "button", class: `settings-tab${activeTab === t.key ? " active" : ""}`,
+      onclick: () => { activeTab = t.key; draw(container); },
+    }, [icon(t.icon, { size: 15 }), t.label])
+  ));
 }
 
 function draw(container) {
   container.innerHTML = "";
   const symbol = store.data.settings.symbol;
+  if (activeTab === "retirement") {
+    container.appendChild(el("div", {}, [tabBar(container), retirementCard(symbol, store.investmentSavingsBalance())]));
+    return;
+  }
   const months = store.monthsOfYear(year);
   const totals = months.reduce((acc, m) => {
     ["income", "expense", "bill", "debt", "saving", "spent", "net"].forEach((k) => (acc[k] = (acc[k] || 0) + m[k]));
@@ -42,6 +62,7 @@ function draw(container) {
   ]);
   wireDropdownToggle(yearPicker, yearDropdown, yearLabel);
 
+  wrap.appendChild(tabBar(container));
   wrap.appendChild(
     el("div", { class: "toolbar" }, [yearPicker])
   );
@@ -72,8 +93,6 @@ function draw(container) {
       ]),
     ])
   );
-
-  wrap.appendChild(retirementCard(symbol, store.investmentSavingsBalance()));
 
   const upcoming = store.upcomingBills(60);
   wrap.appendChild(
@@ -305,7 +324,7 @@ function retirementCard(symbol, liveSavingsBalance) {
   [ageInput, retireInput, savingsInput, contribInput, rateInput, targetInput].forEach((inp) => inp.addEventListener("input", recalc));
   recalc();
 
-  return el("div", { class: "card", style: "margin-top:16px" }, [
+  return el("div", { class: "card" }, [
     el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Sunset", { size: 15 }), "Retirement Calculator"]),
     el("div", { class: "form-grid" }, [
       el("div", {}, [el("label", {}, "Current Age"), ageInput]),
