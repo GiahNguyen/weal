@@ -17,6 +17,7 @@ let retirementSavingsSeeded = false;
 let activeTab = "overview";
 const TABS = [
   { key: "overview", label: "Overview", icon: "TrendingUp" },
+  { key: "cashflow", label: "Cash Flow", icon: "GitFork" },
   { key: "retirement", label: "Retirement", icon: "Sunset" },
 ];
 
@@ -33,21 +34,7 @@ function tabBar(container) {
   ));
 }
 
-function draw(container) {
-  container.innerHTML = "";
-  const symbol = store.data.settings.symbol;
-  if (activeTab === "retirement") {
-    container.appendChild(el("div", {}, [tabBar(container), retirementCard(symbol, store.investmentSavingsBalance())]));
-    return;
-  }
-  const months = store.monthsOfYear(year);
-  const totals = months.reduce((acc, m) => {
-    ["income", "expense", "bill", "debt", "saving", "spent", "net"].forEach((k) => (acc[k] = (acc[k] || 0) + m[k]));
-    return acc;
-  }, {});
-
-  const wrap = el("div", {});
-
+function buildYearPicker(container) {
   const yearSelect = el("select", {}, Array.from({ length: 21 }, (_, i) => year - 10 + i).map((y) =>
     el("option", { value: String(y), selected: y === year ? "selected" : null }, String(y))
   ));
@@ -62,6 +49,63 @@ function draw(container) {
     yearDropdown,
   ]);
   wireDropdownToggle(yearPicker, yearDropdown, yearLabel);
+  return yearPicker;
+}
+
+function yearToolbar(container) {
+  return el("div", { class: "toolbar" }, [buildYearPicker(container)]);
+}
+
+// Income sources -> spending categories for the selected year, drawn as a
+// Sankey. Lives on its own tab so the Overview stays light.
+function cashFlowTab(container, symbol) {
+  const catRows = [];
+  ["expense", "bill", "debt", "saving"].forEach((g) => {
+    store.categoryActualsForYear(year, g).forEach((amount, id) => {
+      const cat = store.category(id);
+      if (cat) catRows.push({ name: cat.name, amount });
+    });
+  });
+  catRows.sort((a, b) => b.amount - a.amount);
+
+  const incomeRows = [];
+  store.categoryActualsForYear(year, "income").forEach((amount, id) => {
+    const cat = store.category(id);
+    if (cat) incomeRows.push({ name: cat.name, amount });
+  });
+  incomeRows.sort((a, b) => b.amount - a.amount);
+
+  const flowSVG = sankeySVG(incomeRows, catRows, (v) => formatCurrency(v, symbol));
+  return el("div", {}, [
+    tabBar(container),
+    yearToolbar(container),
+    el("div", { class: "card" }, [
+      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("GitFork", { size: 15 }), `Cash Flow — ${year}`]),
+      flowSVG ? el("div", { html: flowSVG }) : el("div", { class: "empty-state" }, "No income or spending recorded yet."),
+    ]),
+  ]);
+}
+
+function draw(container) {
+  container.innerHTML = "";
+  const symbol = store.data.settings.symbol;
+  if (activeTab === "retirement") {
+    container.appendChild(el("div", {}, [tabBar(container), retirementCard(symbol, store.investmentSavingsBalance())]));
+    return;
+  }
+  if (activeTab === "cashflow") {
+    container.appendChild(cashFlowTab(container, symbol));
+    return;
+  }
+  const months = store.monthsOfYear(year);
+  const totals = months.reduce((acc, m) => {
+    ["income", "expense", "bill", "debt", "saving", "spent", "net"].forEach((k) => (acc[k] = (acc[k] || 0) + m[k]));
+    return acc;
+  }, {});
+
+  const wrap = el("div", {});
+
+  const yearPicker = buildYearPicker(container);
 
   wrap.appendChild(tabBar(container));
   wrap.appendChild(
@@ -103,21 +147,6 @@ function draw(container) {
     });
   });
   catRows.sort((a, b) => b.amount - a.amount);
-
-  const incomeRows = [];
-  store.categoryActualsForYear(year, "income").forEach((amount, id) => {
-    const cat = store.category(id);
-    if (cat) incomeRows.push({ name: cat.name, amount });
-  });
-  incomeRows.sort((a, b) => b.amount - a.amount);
-
-  const flowSVG = sankeySVG(incomeRows, catRows, (v) => formatCurrency(v, symbol));
-  wrap.appendChild(
-    el("div", { class: "card", style: "margin-top:16px" }, [
-      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("GitFork", { size: 15 }), `Cash Flow — ${year}`]),
-      flowSVG ? el("div", { html: flowSVG }) : el("div", { class: "empty-state" }, "No income or spending recorded yet."),
-    ])
-  );
 
   wrap.appendChild(
     el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
