@@ -492,6 +492,7 @@ input[type="date"] { max-width: 200px; }
 .sheet-item:hover { background: var(--plane); }
 .sheet-item.active { color: var(--blue); font-weight: 600; background: color-mix(in srgb, var(--blue) 10%, transparent); }
 
-.sankey { width: 100%; height: auto; display: block; }
-.sankey text { fill: var(--text-primary); font-size: 12.5px; }
+.sankey-wrap { overflow-x: auto; }
+.sankey { width: 100%; min-width: 560px; height: auto; display: block; }
+.sankey text { fill: var(--text-primary); font-size: 13px; }
 .sankey .sk-amt { fill: var(--text-muted); }

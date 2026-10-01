@@ -81,7 +81,7 @@ function cashFlowTab(container, symbol) {
     yearToolbar(container),
     el("div", { class: "card" }, [
       el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("GitFork", { size: 15 }), `Cash Flow — ${year}`]),
-      flowSVG ? el("div", { html: flowSVG }) : el("div", { class: "empty-state" }, "No income or spending recorded yet."),
+      flowSVG ? el("div", { class: "sankey-wrap", html: flowSVG }) : el("div", { class: "empty-state" }, "No income or spending recorded yet."),
     ]),
   ]);
 }
