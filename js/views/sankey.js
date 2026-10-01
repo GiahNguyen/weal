@@ -1,7 +1,7 @@
 // Monarch-style cash-flow diagram: income sources -> total income -> where it
 // went (spending categories + whatever was left). Hand-rolled SVG so it needs
 // no extra library; sized by viewBox so it scales to the card width.
-const NODE_W = 14, PAD = 12, FLOW_W = 330, CHAR_W = 7.2;
+const NODE_W = 14, PAD = 16, EDGE = 14, FLOW_W = 330, CHAR_W = 7.2;
 const COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#4a3aa7", "#e34948", "#898781"];
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
@@ -73,5 +73,5 @@ export function sankeySVG(income, spending, fmt) {
     svg += `<text x="${rightX + NODE_W + 8}" y="${n.y + n.h / 2}" dominant-baseline="middle">${esc(n.name)} <tspan class="sk-amt">${esc(fmt(n.value))}</tspan></text>`;
     cy += bh;
   });
-  return `<svg class="sankey" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cash flow: income to spending">${svg}</svg>`;
+  return `<svg class="sankey" viewBox="0 ${-EDGE} ${W} ${H + EDGE * 2}" role="img" aria-label="Cash flow: income to spending">${svg}</svg>`;
 }
