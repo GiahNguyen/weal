@@ -221,10 +221,16 @@ body {
    without needing a second, duplicated set of inputs. */
 .budget-row {
   display: grid; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--grid);
-  grid-template-columns: minmax(120px, 1fr) 90px 110px 80px 110px 32px;
-  grid-template-areas: "cat tag proj actual progress del";
+  grid-template-columns: minmax(120px, 1fr) 90px 110px 80px 100px 100px 32px;
+  grid-template-areas: "cat tag proj actual left progress del";
 }
-.budget-row.no-tag { grid-template-columns: minmax(120px, 1fr) 110px 80px 110px 32px; grid-template-areas: "cat proj actual progress del"; }
+.budget-row.no-tag { grid-template-columns: minmax(120px, 1fr) 110px 80px 100px 100px 32px; grid-template-areas: "cat proj actual left progress del"; }
+.b-left { grid-area: left; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.b-left.ok, .left-chip.ok { color: var(--success-text); }
+.b-left.over, .left-chip.over { color: var(--red); }
+.b-left.muted, .left-chip.muted { color: var(--text-muted); }
+.left-chip { margin-left: 10px; font-weight: 600; font-size: 12.5px; }
+.budget-row-head .b-left { font-size: inherit; }
 .budget-row:last-child { border-bottom: none; }
 .budget-row-head { font-size: 11px; text-transform: uppercase; color: var(--text-muted); padding-bottom: 6px; }
 .b-cat { grid-area: cat; min-width: 0; }
@@ -401,6 +407,7 @@ input[type="date"] { max-width: 200px; }
 .cal-item-amt { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .cal-item-paid { opacity: 0.55; text-decoration: line-through; }
 
+.budget-switcher { display: none; }
 .mobile-nav { display: none; }
 
 @media (max-width: 760px) {
@@ -454,10 +461,13 @@ input[type="date"] { max-width: 200px; }
   .budget-row-head { display: none; }
   .budget-row {
     grid-template-columns: 1fr 1fr 28px;
-    grid-template-areas: "cat cat del" "tag proj proj" "actual progress progress";
+    grid-template-areas: "cat cat del" "tag proj proj" "actual left left" "progress progress progress";
     row-gap: 6px; padding: 10px 0;
   }
-  .budget-row.no-tag { grid-template-areas: "cat cat del" "proj proj proj" "actual progress progress"; }
+  .budget-row.no-tag { grid-template-areas: "cat cat del" "proj proj proj" "actual left left" "progress progress progress"; }
+  .b-left { text-align: right; }
+  .desktop-only { display: none; }
+  .budget-switcher { display: block; margin-bottom: 16px; }
   .b-del { align-self: start; }
 
   .mobile-nav {
@@ -496,3 +506,26 @@ input[type="date"] { max-width: 200px; }
 .sankey { width: 100%; min-width: 560px; height: auto; display: block; }
 .sankey text { fill: var(--text-primary); font-size: 13px; }
 .sankey .sk-amt { fill: var(--text-muted); }
+
+/* Budget tab, mobile: swipeable Buffer / Needs / Wants / Savings / Debt panels. */
+.switcher-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+.switcher-pills::-webkit-scrollbar { display: none; }
+.switcher-pill {
+  flex: 0 0 auto; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text-secondary); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.switcher-pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.switcher-track { display: flex; align-items: flex-start; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.switcher-track::-webkit-scrollbar { display: none; }
+.switcher-panel { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; margin: 0; }
+.sw-big { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sw-rows { margin-top: 14px; }
+.sw-row { padding: 9px 0; border-top: 1px solid var(--grid); }
+.sw-row-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; margin-bottom: 5px; }
+.sw-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tone-good { color: var(--success-text); }
+.tone-bad { color: var(--red); }
+.payroll-box { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--plane); }
+.payroll-box[hidden] { display: none; }
+.dash-chart { height: 240px; }
+.dash-chart.donut { height: 260px; }

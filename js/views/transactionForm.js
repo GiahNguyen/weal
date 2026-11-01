@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, todayISO, uid, moneyInput, parseMoney } from "../utils.js";
+import { el, todayISO, uid, moneyInput, parseMoney, formatCurrency } from "../utils.js";
 
 const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt Payment", saving: "Savings Contribution" };
 
@@ -37,12 +37,20 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
     store.data.people.map((p) => el("option", { value: p, selected: existing?.person === p ? "selected" : null }, p))
   );
 
+  // Offered on new income entries when payroll autofill is on: also logs the
+  // savings/investment contributions that come out of the paycheck.
+  const payrollBox = el("div", { class: "payroll-box", hidden: true });
+  let payrollDeductions = [];
+  let payrollChecked = false;
+  let payrollTouched = false;
+
   form.append(
     el("div", { class: "form-grid" }, [
       el("div", {}, [el("label", {}, "Date"), el("input", { type: "date", name: "date", value: existing?.date || defaultDateFor(defaultMonth), required: true })]),
       el("div", {}, [el("label", {}, "Amount"), moneyInput({ name: "amount", value: existing?.amount ?? "", required: true })]),
     ]),
     el("div", { style: "margin-top:12px" }, [el("label", {}, "Category"), catSelect]),
+    payrollBox,
     el("div", { class: "form-grid", style: "margin-top:12px" }, [
       el("div", {}, [el("label", {}, "Account"), accountSelect]),
       el("div", {}, [el("label", {}, "Person"), personSelect]),
@@ -56,6 +64,34 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
       el("label", { for: "paid-check", style: "margin:0" }, "Paid"),
     ])
   );
+
+  function refreshPayroll() {
+    payrollBox.innerHTML = "";
+    payrollDeductions = [];
+    payrollBox.hidden = true;
+    if (existing || !store.data.settings.payrollAutofill) return;
+    const cat = store.category(catSelect.value);
+    if (cat?.group !== "income") return;
+    payrollDeductions = store.payrollDeductions(form.elements.date.value || todayISO());
+    if (!payrollDeductions.length) return;
+    if (!payrollTouched) payrollChecked = store.isPaycheckCategory(cat);
+    const symbol = store.data.settings.symbol;
+    payrollBox.hidden = false;
+    payrollBox.append(
+      el("div", { style: "display:flex;align-items:center;gap:8px" }, [
+        el("input", {
+          type: "checkbox", id: "payroll-check", style: "width:auto", checked: payrollChecked ? "checked" : null,
+          onchange: (e) => { payrollChecked = e.target.checked; payrollTouched = true; },
+        }),
+        el("label", { for: "payroll-check", style: "margin:0" }, "Also add savings & investments from this paycheck"),
+      ]),
+      el("div", { class: "hint", style: "margin-top:4px" },
+        payrollDeductions.map((d) => `${d.cat.name} ${formatCurrency(d.amount, symbol)}`).join(" · ")),
+    );
+  }
+  catSelect.addEventListener("change", refreshPayroll);
+  form.elements.date.addEventListener("change", refreshPayroll);
+  refreshPayroll();
 
   const formId = "tx-form-" + uid();
   form.id = formId;
@@ -83,6 +119,7 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
       paid: fd.get("paid") === "on",
     };
     if (existing) store.updateTransaction(existing.id, payload);
+    else if (payrollChecked && payrollDeductions.length) store.addPaycheck(payload, payrollDeductions);
     else store.addTransaction(payload);
     backdrop.remove();
   });

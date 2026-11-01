@@ -139,3 +139,83 @@ export function renderTrend(canvasId, months, symbol) {
     },
   });
 }
+
+// Doughnut of arbitrary slices ({ name, amount, color }); colors fall back
+// to the palette. Used for "where your income went".
+export function renderDonut(canvasId, rows, symbol) {
+  const c = palette();
+  const fallback = [c.blue, c.orange, c.aqua, "#eda100", "#e87ba4", "#4a3aa7", "#898781"];
+  const total = rows.reduce((s, r) => s + r.amount, 0);
+  makeChart(canvasId, {
+    type: "doughnut",
+    data: {
+      labels: rows.map((r) => r.name),
+      datasets: [{
+        data: rows.map((r) => r.amount),
+        backgroundColor: rows.map((r, i) => r.color || fallback[i % fallback.length]),
+        borderColor: c.surface, borderWidth: 3, hoverOffset: 6,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: "64%",
+      plugins: {
+        legend: { position: "bottom", labels: { color: c.text, boxWidth: 10, boxHeight: 10, padding: 12 } },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${symbol}${ctx.raw.toFixed(2)} (${total ? ((ctx.raw / total) * 100).toFixed(0) : 0}%)` } },
+      },
+    },
+  });
+}
+
+// Cumulative spending through the month against the month's projected total.
+// `actual` has null for days that haven't happened yet so the line stops today.
+export function renderPace(canvasId, labels, actual, budget, symbol) {
+  const c = palette();
+  const datasets = [
+    { label: "Spent so far", data: actual, borderColor: c.orange, backgroundColor: c.orange + "33", fill: true, tension: 0.25, borderWidth: 3, pointRadius: 0, pointHoverRadius: 4, spanGaps: false },
+  ];
+  if (budget > 0) {
+    datasets.push({ label: "Budget", data: labels.map(() => budget), borderColor: c.blue, backgroundColor: c.blue, borderDash: [6, 4], borderWidth: 2, pointRadius: 0 });
+  }
+  makeChart(canvasId, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "bottom", labels: legendLabels(c.text) },
+        tooltip: { callbacks: { label: (ctx) => ctx.raw == null ? null : `${ctx.dataset.label}: ${symbol}${ctx.raw.toFixed(2)}` } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.text, maxTicksLimit: 8 } },
+        y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text, callback: (v) => symbol + v } },
+      },
+    },
+  });
+}
+
+// Grouped bars: income vs. spending per month.
+export function renderTrendBars(canvasId, months, symbol) {
+  const c = palette();
+  const monthName = (mKey) => new Date(Number(mKey.slice(0, 4)), Number(mKey.slice(5, 7)) - 1, 1).toLocaleDateString(undefined, { month: "short" });
+  makeChart(canvasId, {
+    type: "bar",
+    data: {
+      labels: months.map((m) => monthName(m.mKey)),
+      datasets: [
+        { label: "Income", data: months.map((m) => m.income), backgroundColor: c.aqua, borderRadius: 5, maxBarThickness: 26 },
+        { label: "Spending", data: months.map((m) => m.spent), backgroundColor: c.orange, borderRadius: 5, maxBarThickness: 26 },
+      ],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: legendLabels(c.text) },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${symbol}${ctx.raw.toFixed(2)}` } },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.text } },
+        y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text, callback: (v) => symbol + v } },
+      },
+    },
+  });
+}

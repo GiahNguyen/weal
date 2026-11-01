@@ -49,6 +49,41 @@ function renderReportsTab(wrap, container) {
   reports.render(reportsRoot, { mKey: reportsMKey });
 }
 
+const CADENCES = [
+  { key: "weekly", label: "Weekly" },
+  { key: "biweekly", label: "Every two weeks" },
+  { key: "semimonthly", label: "Twice a month" },
+  { key: "monthly", label: "Monthly" },
+];
+
+// Drives the paycheck autofill in the Add Transaction form: how often you're
+// paid decides how much of each month's savings/investment budget comes out
+// of a single paycheck.
+function payrollCard() {
+  const s = store.data.settings;
+  const per = store.paychecksPerMonth();
+  return el("div", { class: "card", style: "margin-top:16px" }, [
+    el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Wallet", { size: 15 }), "Payroll"]),
+    el("p", { class: "hint" }, "Savings and investments are often deposited straight from your paycheck. When this is on, adding a paycheck also adds those contributions, using your projected Savings & Investments budget split across each paycheck."),
+    el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:8px" }, [
+      el("input", {
+        type: "checkbox", id: "payroll-autofill", style: "width:auto", checked: s.payrollAutofill ? "checked" : null,
+        onchange: (e) => { s.payrollAutofill = e.target.checked; store.save(); },
+      }),
+      el("label", { for: "payroll-autofill", style: "margin:0" }, "Autofill savings & investments when I add a paycheck"),
+    ]),
+    el("div", { class: "form-grid", style: "margin-top:12px" }, [
+      el("div", {}, [
+        el("label", {}, "How often are you paid?"),
+        el("select", { onchange: (e) => { s.payrollCadence = e.target.value; store.save(); } },
+          CADENCES.map((c) => el("option", { value: c.key, selected: s.payrollCadence === c.key ? "selected" : null }, c.label))),
+        el("div", { class: "hint", style: "margin-top:4px" }, `Each paycheck covers 1/${per} of the month's budget.`),
+      ]),
+      el("div"),
+    ]),
+  ]);
+}
+
 // Adding a second person is what reveals the Split tab in the sidebar.
 // ("Combined" is the shared bucket, not a person, so it doesn't count.)
 function householdCard(container) {
@@ -104,10 +139,11 @@ function renderGeneralTab(wrap, container) {
         pctInput("Needs %", "needPct"),
         pctInput("Wants %", "wantPct"),
       ]),
-      el("div", { class: "form-grid", style: "margin-top:12px" }, [pctInput("Savings & Debt %", "savePct"), el("div")]),
+      el("div", { class: "form-grid", style: "margin-top:12px" }, [pctInput("Savings & Investments %", "savePct"), pctInput("Debt Payments %", "debtPct")]),
     ])
   );
 
+  wrap.appendChild(payrollCard());
   wrap.appendChild(householdCard(container));
 
   const catList = el("div", {});

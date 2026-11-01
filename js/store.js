@@ -1,5 +1,6 @@
 import { uid, monthKey, addMonths, dateToISO } from "./utils.js";
 
+const PAYCHECKS_PER_MONTH = { weekly: 4, biweekly: 2, semimonthly: 2, monthly: 1 };
 const STORAGE_KEY = "budget-tracker-v1";
 // Fixed (not uid()-generated) so it's identical across devices/sessions no
 // matter when each one first ran the migration below — a random id here
@@ -68,7 +69,7 @@ function defaultData() {
 
   return {
     version: 1,
-    settings: { symbol: "$", needPct: 50, wantPct: 30, savePct: 20 },
+    settings: { symbol: "$", needPct: 50, wantPct: 30, savePct: 20, debtPct: 0, payrollAutofill: true, payrollCadence: "biweekly" },
     categories,
     accounts,
     people,
@@ -88,7 +89,11 @@ function defaultData() {
 // the top-level spread doesn't reach into the categories array, so older
 // saved data would otherwise never pick up new system categories.
 function mergeAndMigrate(raw) {
-  const merged = { ...defaultData(), ...raw };
+  const defaults = defaultData();
+  const merged = { ...defaults, ...raw };
+  // The top-level spread replaces settings wholesale, so saved data from
+  // before a setting existed would otherwise come back without it.
+  merged.settings = { ...defaults.settings, ...raw.settings };
   const adjustmentCats = merged.categories.filter((c) => c.group === "adjustment");
 
   if (!adjustmentCats.length) {
@@ -270,8 +275,43 @@ class Store {
 
   // ---- transactions ----
   addTransaction(tx) {
-    this.data.transactions.push({ id: uid(), paid: true, ...tx });
+    const full = { id: uid(), paid: true, ...tx };
+    this.data.transactions.push(full);
     this.save();
+    return full;
+  }
+
+  // ---- payroll election autofill ----
+  // Savings/investment money is deposited straight from the paycheck before
+  // the rest reaches the bank, so logging a paycheck can also log those
+  // contributions. Each paycheck's share is the month's projected amount for
+  // the category divided by how many paychecks land in a month.
+  paychecksPerMonth() {
+    return PAYCHECKS_PER_MONTH[this.data.settings.payrollCadence] || 2;
+  }
+  isPaycheckCategory(cat) {
+    return cat?.group === "income" && /pay(check|roll)|salary|wage/i.test(cat.name);
+  }
+  payrollDeductions(dateISO) {
+    const mKey = monthKey(dateISO);
+    const per = this.paychecksPerMonth();
+    return this.data.categories
+      .filter((c) => c.group === "saving")
+      .map((cat) => ({ cat, amount: Math.round(((Number(this.getBudget(mKey, cat.id)) || 0) / per) * 100) / 100 }))
+      .filter((d) => d.amount > 0);
+  }
+  // One save for the paycheck plus its deductions; the deductions carry
+  // payrollFor so deleting the paycheck removes them with it.
+  addPaycheck(tx, deductions) {
+    const paycheck = { id: uid(), paid: true, ...tx };
+    this.data.transactions.push(paycheck);
+    deductions.forEach((d) => this.data.transactions.push({
+      id: uid(), paid: true, date: tx.date, amount: d.amount, category: d.cat.id,
+      account: tx.account, person: tx.person,
+      description: `Payroll election — ${tx.description || "paycheck"}`, payrollFor: paycheck.id,
+    }));
+    this.save();
+    return paycheck;
   }
   updateTransaction(id, patch) {
     const t = this.data.transactions.find((t) => t.id === id);
@@ -279,7 +319,7 @@ class Store {
     this.save();
   }
   deleteTransaction(id) {
-    this.data.transactions = this.data.transactions.filter((t) => t.id !== id);
+    this.data.transactions = this.data.transactions.filter((t) => t.id !== id && t.payrollFor !== id);
     this.save();
   }
   importTransactions(list) {
@@ -451,8 +491,28 @@ class Store {
     return sums;
   }
 
+  // Outgoing money per day of the month (expenses, bills, debt, savings) —
+  // index 0 is the 1st. Feeds the dashboard's spending-pace chart.
+  dailySpendingForMonth(mKey) {
+    const [y, m] = mKey.split("-").map(Number);
+    const days = new Array(new Date(y, m, 0).getDate()).fill(0);
+    this.actualTransactionsForMonth(mKey).forEach((t) => {
+      const group = this.category(t.category)?.group || t.type;
+      if (!["expense", "bill", "debt", "saving"].includes(group)) return;
+      days[Number(t.date.slice(8, 10)) - 1] += Number(t.amount) || 0;
+    });
+    return days;
+  }
+
+  // Total projected outflow for the month across the four spending groups.
+  projectedSpendingForMonth(mKey) {
+    return this.data.categories
+      .filter((c) => ["expense", "bill", "debt", "saving"].includes(c.group))
+      .reduce((sum, c) => sum + (Number(this.getBudget(mKey, c.id)) || 0), 0);
+  }
+
   needsWantsSavings(mKey) {
-    const result = { need: 0, want: 0, saveDebt: 0 };
+    const result = { need: 0, want: 0, saving: 0, debt: 0, saveDebt: 0 };
     this.actualTransactionsForMonth(mKey).forEach((t) => {
       const cat = this.category(t.category);
       if (!cat) return;
@@ -460,6 +520,7 @@ class Store {
         if (cat.tag === "need") result.need += Number(t.amount) || 0;
         else if (cat.tag === "want") result.want += Number(t.amount) || 0;
       } else if (cat.group === "debt" || cat.group === "saving") {
+        result[cat.group] += Number(t.amount) || 0;
         result.saveDebt += Number(t.amount) || 0;
       }
     });
