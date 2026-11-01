@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, uid, downloadFile, formatDate, monthKey, monthLabel, addMonths, icon } from "../utils.js";
+import { el, uid, downloadFile, formatDate, monthKey, monthLabel, addMonths, icon, formatCurrency } from "../utils.js";
 import * as sync from "../sync.js";
 import * as reports from "./reports.js";
 import * as notes from "./notes.js";
@@ -81,6 +81,33 @@ function payrollCard() {
       ]),
       el("div"),
     ]),
+    payrollCategoryList(per),
+  ]);
+}
+
+// Which savings & investment categories come out of the paycheck. Shows each
+// one's per-paycheck amount for this month so it's clear what will be added.
+function payrollCategoryList(per) {
+  const symbol = store.data.settings.symbol;
+  const mKey = monthKey(new Date());
+  const cats = store.data.categories.filter((c) => c.group === "saving");
+  return el("div", { style: "margin-top:16px" }, [
+    el("label", {}, "Include in payroll election"),
+    cats.length
+      ? el("div", { class: "payroll-cats" }, cats.map((c) => {
+          const monthly = Number(store.getBudget(mKey, c.id)) || 0;
+          const id = `payroll-cat-${c.id}`;
+          return el("div", { class: "payroll-cat" }, [
+            el("input", {
+              type: "checkbox", id, style: "width:auto", checked: store.isPayrollCategory(c.id) ? "checked" : null,
+              onchange: (e) => store.setPayrollCategory(c.id, e.target.checked),
+            }),
+            el("label", { for: id, style: "margin:0;flex:1" }, c.name),
+            el("span", { class: "muted" }, monthly ? `${formatCurrency(monthly / per, symbol)} per paycheck` : "No budget set"),
+          ]);
+        }))
+      : el("div", { class: "hint" }, "Add a Savings & Investments category to choose what comes out of your paycheck."),
+    el("div", { class: "hint", style: "margin-top:4px" }, "Amounts come from this month's projected budget on the Budget tab."),
   ]);
 }
 

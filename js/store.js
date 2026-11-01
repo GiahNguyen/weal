@@ -84,7 +84,7 @@ function defaultData() {
 
   return {
     version: 1,
-    settings: { symbol: "$", needPct: 50, wantPct: 30, savePct: 20, debtPct: 0, payrollAutofill: true, payrollCadence: "biweekly" },
+    settings: { symbol: "$", needPct: 50, wantPct: 30, savePct: 20, debtPct: 0, payrollAutofill: true, payrollCadence: "biweekly", payrollSkip: [] },
     categories,
     accounts,
     people,
@@ -307,11 +307,23 @@ class Store {
   isPaycheckCategory(cat) {
     return cat?.group === "income" && /pay(check|roll)|salary|wage/i.test(cat.name);
   }
+  // payrollSkip lists the savings categories you don't fund from your
+  // paycheck (e.g. a travel fund you top up by hand). Stored as an opt-out so
+  // a newly added savings category is included by default.
+  isPayrollCategory(catId) {
+    return !(this.data.settings.payrollSkip || []).includes(catId);
+  }
+  setPayrollCategory(catId, included) {
+    const skip = new Set(this.data.settings.payrollSkip || []);
+    if (included) skip.delete(catId); else skip.add(catId);
+    this.data.settings.payrollSkip = [...skip];
+    this.save();
+  }
   payrollDeductions(dateISO) {
     const mKey = monthKey(dateISO);
     const per = this.paychecksPerMonth();
     return this.data.categories
-      .filter((c) => c.group === "saving")
+      .filter((c) => c.group === "saving" && this.isPayrollCategory(c.id))
       .map((cat) => ({ cat, amount: Math.round(((Number(this.getBudget(mKey, cat.id)) || 0) / per) * 100) / 100 }))
       .filter((d) => d.amount > 0);
   }
