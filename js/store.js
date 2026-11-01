@@ -1,6 +1,21 @@
 import { uid, monthKey, addMonths, dateToISO } from "./utils.js";
 
 const PAYCHECKS_PER_MONTH = { weekly: 4, biweekly: 2, semimonthly: 2, monthly: 1 };
+// The payday after `d` for a pay cadence. "Twice a month" means the 15th
+// and the last day of the month.
+function nextPayday(d, cadence) {
+  const n = new Date(d);
+  if (cadence === "weekly") n.setDate(n.getDate() + 7);
+  else if (cadence === "monthly") n.setMonth(n.getMonth() + 1);
+  else if (cadence === "semimonthly") {
+    const lastDay = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+    if (n.getDate() < 15) n.setDate(15);
+    else if (n.getDate() < lastDay) n.setDate(lastDay);
+    else { n.setDate(1); n.setMonth(n.getMonth() + 1); n.setDate(15); }
+  } else n.setDate(n.getDate() + 14);
+  return n;
+}
+
 const STORAGE_KEY = "budget-tracker-v1";
 // Fixed (not uid()-generated) so it's identical across devices/sessions no
 // matter when each one first ran the migration below — a random id here
@@ -502,6 +517,77 @@ class Store {
       days[Number(t.date.slice(8, 10)) - 1] += Number(t.amount) || 0;
     });
     return days;
+  }
+
+  // Day-by-day bank + cash balance for the next `days` days, starting from
+  // today's balance. Moves on: upcoming recurring bills/income (unless that
+  // occurrence is already marked paid), future-dated transactions already
+  // entered, and expected paychecks projected from the last one logged using
+  // the payroll cadence (net of its payroll-election deductions, since those
+  // never reach the bank).
+  cashForecast(days = 30) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStr = dateToISO(today);
+    const end = new Date(today);
+    end.setDate(end.getDate() + days);
+    const endStr = dateToISO(end);
+
+    const cashAccts = this.data.accounts.filter((a) => a.type === "bank" || a.type === "cash");
+    const cashNames = new Set(cashAccts.map((a) => a.name));
+    const start = cashAccts.reduce((sum, a) => sum + this.accountBalance(a, todayStr), 0);
+    const signOf = (catId) => (["income", "adjustment"].includes(this.category(catId)?.group) ? 1 : -1);
+    const events = [];
+
+    this.data.recurring.forEach((r) => {
+      if (r.account && !cashNames.has(r.account)) return;
+      let from = new Date(today);
+      for (;;) {
+        const next = this.nextOccurrence(r, from);
+        if (!next || next > end) break;
+        const iso = dateToISO(next);
+        const paid = this.data.transactions.some((t) => t.recurringId === r.id && t.date === iso && t.paid !== false);
+        if (!paid) events.push({ date: iso, amount: signOf(r.category) * (Number(r.amount) || 0), name: r.name });
+        from = new Date(next);
+        from.setDate(from.getDate() + 1);
+      }
+    });
+
+    this.data.transactions.forEach((t) => {
+      if (t.recurringId || t.paid === false || !cashNames.has(t.account)) return;
+      if (t.date <= todayStr || t.date > endStr) return;
+      events.push({ date: t.date, amount: signOf(t.category) * (Number(t.amount) || 0), name: t.description || this.category(t.category)?.name || "Transaction" });
+    });
+
+    const paychecks = this.data.transactions
+      .filter((t) => this.isPaycheckCategory(this.category(t.category)) && cashNames.has(t.account) && t.date <= todayStr)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const last = paychecks[paychecks.length - 1];
+    if (last) {
+      const deducted = this.data.transactions.filter((t) => t.payrollFor === last.id).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+      const net = (Number(last.amount) || 0) - deducted;
+      const loggedDates = new Set(this.data.transactions.filter((t) => this.isPaycheckCategory(this.category(t.category))).map((t) => t.date));
+      let d = new Date(last.date + "T00:00:00");
+      for (;;) {
+        d = nextPayday(d, this.data.settings.payrollCadence);
+        if (d > end) break;
+        const iso = dateToISO(d);
+        if (iso > todayStr && !loggedDates.has(iso)) events.push({ date: iso, amount: net, name: "Paycheck (expected)" });
+      }
+    }
+
+    const points = [];
+    let balance = start;
+    for (let i = 0; i <= days; i++) {
+      const day = new Date(today);
+      day.setDate(day.getDate() + i);
+      const iso = dateToISO(day);
+      const todays = events.filter((e) => (i === 0 ? e.date <= iso : e.date === iso));
+      todays.forEach((e) => { balance += e.amount; });
+      points.push({ date: iso, balance: Math.round(balance * 100) / 100, events: todays });
+    }
+    const low = points.reduce((m, pt) => (pt.balance < m.balance ? pt : m), points[0]);
+    return { start, points, low, end: points[points.length - 1], hasPaycheck: !!last };
   }
 
   // Total projected outflow for the month across the four spending groups.

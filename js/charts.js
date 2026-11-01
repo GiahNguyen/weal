@@ -192,3 +192,51 @@ export function renderPace(canvasId, labels, actual, budget, symbol) {
     },
   });
 }
+
+// Projected balance per day. Stepped, since money moves on specific days;
+// points only on days something happens. A dip below zero turns amber, not
+// red: it's a heads-up about timing, not an alarm.
+export function renderForecast(canvasId, points, symbol) {
+  const c = palette();
+  const warn = "#eda100";
+  const fmtDay = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const money = (v) => `${v < 0 ? "-" : ""}${symbol}${Math.abs(v).toFixed(2)}`;
+  const goesNegative = points.some((p) => p.balance < 0);
+  const datasets = [{
+    label: "Projected balance",
+    data: points.map((p) => p.balance),
+    stepped: true,
+    borderColor: c.aqua,
+    backgroundColor: c.aqua + "26",
+    fill: { target: "origin", above: c.aqua + "26", below: warn + "26" },
+    borderWidth: 2.5,
+    pointRadius: points.map((p, i) => (i === 0 || p.events.length ? 4 : 0)),
+    pointBackgroundColor: points.map((p) => (p.balance < 0 ? warn : c.aqua)),
+    pointHoverRadius: 5,
+    segment: { borderColor: (ctx) => (ctx.p0.parsed.y < 0 || ctx.p1.parsed.y < 0 ? warn : c.aqua) },
+  }];
+  if (goesNegative) {
+    datasets.push({ label: "Zero", data: points.map(() => 0), borderColor: c.text + "80", borderDash: [4, 4], borderWidth: 1, pointRadius: 0, fill: false });
+  }
+  makeChart(canvasId, {
+    type: "line",
+    data: { labels: points.map((p) => fmtDay(p.date)), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: (item) => item.datasetIndex === 0,
+          callbacks: {
+            label: (ctx) => `Balance: ${money(ctx.raw)}`,
+            afterLabel: (ctx) => points[ctx.dataIndex].events.map((e) => `${e.amount >= 0 ? "+" : "−"}${symbol}${Math.abs(e.amount).toFixed(2)}  ${e.name}`),
+          },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: c.text, maxTicksLimit: 7 } },
+        y: { grid: { color: c.grid }, ticks: { color: c.text, callback: (v) => `${v < 0 ? "-" : ""}${symbol}${Math.abs(v).toLocaleString()}` } },
+      },
+    },
+  });
+}

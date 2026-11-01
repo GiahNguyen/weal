@@ -20,6 +20,7 @@
   --warning: #fab219;
   --critical: #d03b3b;
   --success-text: #006300;
+  --warn-text: #a86400;
   --radius: 16px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 4px 16px rgba(11, 11, 11, 0.05);
 }
@@ -45,6 +46,7 @@
     --red: #e66767;
     --good: #0ca30c;
     --success-text: #0ca30c;
+  --warn-text: #e0a030;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.2);
   }
 }
@@ -67,6 +69,7 @@
   --red: #e66767;
   --good: #0ca30c;
   --success-text: #0ca30c;
+  --warn-text: #e0a030;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.2);
 }
 
@@ -248,6 +251,7 @@ body {
 .hero-banner .amt { font-size: 17px; font-weight: 800; }
 .hero-banner .amt.tone-good { color: var(--success-text); }
 .hero-banner .amt.tone-bad { color: var(--red); }
+.tone-warn { color: var(--warn-text); }
 
 .fab {
   position: fixed; bottom: 28px; right: 28px; width: 54px; height: 54px; border-radius: 50%;
@@ -525,7 +529,12 @@ input[type="date"] { max-width: 200px; }
 .sw-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tone-good { color: var(--success-text); }
 .tone-bad { color: var(--red); }
+.tone-warn { color: var(--warn-text); }
 .payroll-box { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--plane); }
 .payroll-box[hidden] { display: none; }
 .dash-chart { height: 240px; }
 .dash-chart.donut { height: 260px; }
+.forecast-stats { display: flex; gap: 28px; margin-bottom: 10px; }
+.forecast-stats .label { font-size: 12px; color: var(--text-secondary); }
+.forecast-stats .value { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.forecast-stats .muted { font-size: 12px; }
