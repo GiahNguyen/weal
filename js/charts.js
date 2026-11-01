@@ -192,30 +192,3 @@ export function renderPace(canvasId, labels, actual, budget, symbol) {
     },
   });
 }
-
-// Grouped bars: income vs. spending per month.
-export function renderTrendBars(canvasId, months, symbol) {
-  const c = palette();
-  const monthName = (mKey) => new Date(Number(mKey.slice(0, 4)), Number(mKey.slice(5, 7)) - 1, 1).toLocaleDateString(undefined, { month: "short" });
-  makeChart(canvasId, {
-    type: "bar",
-    data: {
-      labels: months.map((m) => monthName(m.mKey)),
-      datasets: [
-        { label: "Income", data: months.map((m) => m.income), backgroundColor: c.aqua, borderRadius: 5, maxBarThickness: 26 },
-        { label: "Spending", data: months.map((m) => m.spent), backgroundColor: c.orange, borderRadius: 5, maxBarThickness: 26 },
-      ],
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { position: "bottom", labels: legendLabels(c.text) },
-        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${symbol}${ctx.raw.toFixed(2)}` } },
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: c.text } },
-        y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text, callback: (v) => symbol + v } },
-      },
-    },
-  });
-}

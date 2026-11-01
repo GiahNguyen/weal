@@ -1,6 +1,6 @@
 import { store } from "../store.js";
 import { el, formatCurrency, formatDate, monthLabel, amountDisplay, icon, todayISO, toCSV, downloadFile, monthKey } from "../utils.js";
-import { renderDonut, renderPace, renderTrendBars, renderCategoryBar } from "../charts.js";
+import { renderDonut, renderPace, renderCategoryBar } from "../charts.js";
 import { openTransactionModal } from "./transactionForm.js";
 
 export function render(container, ctx) {
@@ -64,8 +64,7 @@ export function render(container, ctx) {
         chartCard("PieChart", "Where your income went", allocation.length, "dash-chart donut", "dash-alloc", "Add income or spending to see this."),
         chartCard("Activity", "Spending pace", running > 0 || projectedSpend > 0, "dash-chart donut", "dash-pace", "No spending yet this month."),
       ]),
-      el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
-        chartCard("BarChart3", "Income vs. spending — 6 months", true, "dash-chart", "dash-trend", ""),
+      el("div", { style: "margin-top:16px" }, [
         chartCard("ListOrdered", "Top categories", catRows.length, "dash-chart", "dash-cats", "No spending yet this month."),
       ]),
       balancesCard(symbol),
@@ -75,7 +74,6 @@ export function render(container, ctx) {
 
   if (allocation.length) renderDonut("dash-alloc", allocation, symbol);
   if (running > 0 || projectedSpend > 0) renderPace("dash-pace", daily.map((_, i) => String(i + 1)), cumulative, projectedSpend, symbol);
-  renderTrendBars("dash-trend", store.monthlyTrend(6), symbol);
   if (catRows.length) renderCategoryBar("dash-cats", catRows, symbol);
 }
 
