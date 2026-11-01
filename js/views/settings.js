@@ -92,7 +92,8 @@ function payrollCategoryList(per) {
   const mKey = monthKey(new Date());
   const cats = store.data.categories.filter((c) => c.group === "saving");
   return el("div", { style: "margin-top:16px" }, [
-    el("label", {}, "Include in payroll election"),
+    el("label", {}, "Paid straight from your paycheck"),
+    el("div", { class: "hint", style: "margin-bottom:6px" }, "Only tick the accounts you've set up as a payroll election with your employer, where part of each paycheck goes straight to that account before the rest reaches your bank. Leave an account unticked if you move money into it yourself."),
     cats.length
       ? el("div", { class: "payroll-cats" }, cats.map((c) => {
           const monthly = Number(store.getBudget(mKey, c.id)) || 0;
