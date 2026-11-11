@@ -485,12 +485,12 @@ class Store {
     return this.data.categories.find((c) => c.id === id);
   }
 
-  // Recurring rules generate the whole month's transactions up front, so a
-  // rent charge dated the 22nd already exists on the 11th. Until its date
-  // arrives (or it's marked paid early) it's still just upcoming, and
-  // shouldn't count toward totals or category actuals.
+  // Recurring rules generate the whole month's bills up front as unpaid.
+  // A bill only counts toward totals and the Budget tab once it's checked
+  // off as paid (in the Calendar or the transaction form) — not just because
+  // its due date has passed — so checking it off is what deducts it.
   isPending(t) {
-    return !!t.recurringId && !t.paid && t.date > dateToISO(new Date());
+    return !!t.recurringId && !t.paid;
   }
 
   actualTransactionsForMonth(mKey) {
