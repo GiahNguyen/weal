@@ -542,3 +542,12 @@ input[type="date"] { max-width: 200px; }
 .payroll-cat { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 13.5px; }
 .payroll-cat + .payroll-cat { border-top: 1px solid var(--grid); }
 .payroll-cat .muted { font-size: 12.5px; white-space: nowrap; }
+
+/* Shown by js/updater.js when a new deploy is out but you're mid-task. */
+.update-bar {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1000;
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px;
+  background: var(--card); color: var(--text-primary); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; max-width: calc(100vw - 32px);
+}
+@media (max-width: 760px) { .update-bar { bottom: 84px; } }

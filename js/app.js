@@ -13,6 +13,7 @@ import * as savings from "./views/savings.js";
 import * as couples from "./views/couples.js";
 import * as settings from "./views/settings.js";
 import { openTransactionModal } from "./views/transactionForm.js";
+import { startUpdateChecks } from "./updater.js";
 
 const transactionsTabs = makeTabbed([
   { key: "list", label: "Transactions", icon: "ArrowLeftRight", mod: transactions },
@@ -258,3 +259,5 @@ window.addEventListener("DOMContentLoaded", async () => {
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
+
+startUpdateChecks();

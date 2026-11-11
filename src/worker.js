@@ -53,6 +53,14 @@ export default {
       if (request.method === "PUT") return handlePut(request, env);
       return json({ error: "method not allowed" }, 405);
     }
+    // The deploy version must never be cached, or open copies of the app
+    // can't tell a new deploy has gone out (see js/updater.js).
+    if (url.pathname === "/version.json") {
+      const res = await env.ASSETS.fetch(request);
+      const headers = new Headers(res.headers);
+      headers.set("Cache-Control", "no-store");
+      return new Response(res.body, { status: res.status, headers });
+    }
     return env.ASSETS.fetch(request);
   },
 };

@@ -1,4 +1,8 @@
 {
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "deploy": "node scripts/build.cjs && npx wrangler deploy"
+  },
   "devDependencies": {
     "playwright": "^1.63.0"
   }
