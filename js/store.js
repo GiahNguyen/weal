@@ -446,6 +446,20 @@ class Store {
     return 0;
   }
 
+  // What the Budget tab treats as "projected": your own amount if you've set
+  // one (this month or carried forward), otherwise the total of the
+  // recurring bills in this category that fall in the month. That way a
+  // recurring bill reads "$X left" until it's checked off, then "$0 left",
+  // without having to type its amount in twice.
+  plannedAmount(mKey, categoryId) {
+    const hasOwn = Object.keys(this.data.budgets).some((k) => k <= mKey && this.data.budgets[k][categoryId] !== undefined);
+    if (hasOwn) return Number(this.getBudget(mKey, categoryId)) || 0;
+    const month = Number(mKey.split("-")[1]) - 1;
+    return this.data.recurring
+      .filter((r) => r.category === categoryId && (r.frequency === "monthly" || (r.frequency === "yearly" && r.month === month)))
+      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  }
+
   // ---- savings goals ----
   addSavingsGoal(g) {
     this.data.savingsGoals.push({ id: uid(), saved: 0, ...g });

@@ -72,7 +72,7 @@ export function render(container, ctx) {
   function groupCard(key, label, iconName, mKey, symbol) {
     const cats = store.data.categories.filter((c) => c.group === key);
     const actuals = store.categoryActuals(mKey, key);
-    const rows = cats.map((c) => ({ cat: c, actual: actuals.get(c.id) || 0, projected: store.getBudget(mKey, c.id) }));
+    const rows = cats.map((c) => ({ cat: c, actual: actuals.get(c.id) || 0, projected: store.plannedAmount(mKey, c.id) }));
     const totalProjected = rows.reduce((s, r) => s + (Number(r.projected) || 0), 0);
     const totalActual = rows.reduce((s, r) => s + r.actual, 0);
     const showTag = key === "expense" || key === "bill";
@@ -164,12 +164,12 @@ export function render(container, ctx) {
 // Needs, Wants, Savings and Debt, each listing its categories with how much
 // is left against the projection, so "am I under or over?" is one glance.
 function mobileSwitcher(mKey, symbol, nws) {
-  const projectedOf = (cats) => cats.reduce((s, c) => s + (Number(store.getBudget(mKey, c.id)) || 0), 0);
+  const projectedOf = (cats) => cats.reduce((s, c) => s + (Number(store.plannedAmount(mKey, c.id)) || 0), 0);
   const catsFor = (groups, tag) => store.data.categories.filter((c) => groups.includes(c.group) && (!tag || c.tag === tag));
   const actualOf = (c) => store.categoryActuals(mKey, c.group).get(c.id) || 0;
 
   const spendPanel = (title, cats, group) => {
-    const rows = cats.map((c) => ({ c, actual: actualOf(c), projected: Number(store.getBudget(mKey, c.id)) || 0 }));
+    const rows = cats.map((c) => ({ c, actual: actualOf(c), projected: Number(store.plannedAmount(mKey, c.id)) || 0 }));
     const totalProj = rows.reduce((s, r) => s + r.projected, 0);
     const totalActual = rows.reduce((s, r) => s + r.actual, 0);
     const diff = totalProj - totalActual;
@@ -250,7 +250,7 @@ function panel(title, children) {
 function bufferCard(mKey, symbol) {
   const projectedFor = (key) => {
     const cats = store.data.categories.filter((c) => c.group === key);
-    return cats.reduce((s, c) => s + (Number(store.getBudget(mKey, c.id)) || 0), 0);
+    return cats.reduce((s, c) => s + (Number(store.plannedAmount(mKey, c.id)) || 0), 0);
   };
   const projectedIncome = projectedFor("income");
   const budgeted = ["expense", "bill", "debt", "saving"].reduce((sum, key) => sum + projectedFor(key), 0);
