@@ -499,12 +499,13 @@ class Store {
     return this.data.categories.find((c) => c.id === id);
   }
 
-  // Recurring rules generate the whole month's bills up front as unpaid.
-  // A bill only counts toward totals and the Budget tab once it's checked
-  // off as paid (in the Calendar or the transaction form) — not just because
-  // its due date has passed — so checking it off is what deducts it.
+  // Recurring rules generate the whole month's bills up front, and anything
+  // can be entered ahead of its date. Nothing counts toward totals or the
+  // Budget tab before its date arrives — on the due date it's deducted
+  // automatically. Checking a recurring bill off in the Calendar counts it
+  // early (it's been paid ahead of time).
   isPending(t) {
-    return !!t.recurringId && !t.paid;
+    return t.date > dateToISO(new Date()) && !(t.recurringId && t.paid);
   }
 
   actualTransactionsForMonth(mKey) {
