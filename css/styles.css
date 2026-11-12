@@ -228,6 +228,8 @@ body {
   grid-template-areas: "cat tag proj actual left progress del";
 }
 .budget-row.no-tag { grid-template-columns: minmax(120px, 1fr) 110px 80px 100px 100px 32px; grid-template-areas: "cat proj actual left progress del"; }
+.budget-row.has-due { grid-template-columns: minmax(120px, 1fr) 80px 70px 100px 80px 100px 100px 32px; grid-template-areas: "cat tag due proj actual left progress del"; }
+.b-due { grid-area: due; min-width: 0; }
 .b-left { grid-area: left; font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .b-left.ok, .left-chip.ok { color: var(--success-text); }
 .b-left.over, .left-chip.over { color: var(--red); }
@@ -469,6 +471,7 @@ input[type="date"] { max-width: 200px; }
     row-gap: 6px; padding: 10px 0;
   }
   .budget-row.no-tag { grid-template-areas: "cat cat del" "proj proj proj" "actual left left" "progress progress progress"; }
+  .budget-row.has-due { grid-template-columns: 1fr 1fr 28px; grid-template-areas: "cat cat del" "tag due due" "proj proj proj" "actual left left" "progress progress progress"; }
   .b-left { text-align: right; }
   .desktop-only { display: none; }
   .budget-switcher { display: block; margin-bottom: 16px; }

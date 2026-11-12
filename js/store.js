@@ -141,6 +141,18 @@ function mergeAndMigrate(raw) {
   merged.transactions = merged.transactions.filter((t) => !(t.recurringId && !t.paid && !recurringIds.has(t.recurringId)));
   merged.generatedRecurring = merged.generatedRecurring.filter((tag) => recurringIds.has(tag.split(":")[0]));
 
+  // Repair: a recurring bill's payments keep the category they were created
+  // with. If that category was later deleted (e.g. "Insurance" replaced by
+  // "Renter Insurance" and the bill re-pointed), those payments counted
+  // toward no Budget row at all. Move them to the bill's current category.
+  const categoryIds = new Set(merged.categories.map((c) => c.id));
+  const ruleCategory = new Map(merged.recurring.map((r) => [r.id, r.category]));
+  merged.transactions = merged.transactions.map((t) =>
+    t.recurringId && !categoryIds.has(t.category) && categoryIds.has(ruleCategory.get(t.recurringId))
+      ? { ...t, category: ruleCategory.get(t.recurringId) }
+      : t
+  );
+
   // Backfill: `investment` predates accounts saved before it existed, so an
   // old saving account has it as `undefined` rather than an explicit
   // true/false. Guess from the name once (brokerage/IRA/401k read as
@@ -361,8 +373,75 @@ class Store {
   }
   updateRecurring(id, patch) {
     const r = this.data.recurring.find((r) => r.id === id);
-    if (r) Object.assign(r, patch);
+    if (r) {
+      Object.assign(r, patch);
+      // Carry the change to this month's and later bills already generated
+      // from this rule — otherwise re-pointing a bill at a new category (or
+      // changing its amount/day) leaves this month's entry behind on the old
+      // one. Paid entries keep the amount and date they were actually paid.
+      const fromDate = `${monthKey(new Date())}-01`;
+      this.data.transactions.forEach((t) => {
+        if (t.recurringId !== id || t.date < fromDate) return;
+        t.category = r.category;
+        if (t.paid) return;
+        t.amount = r.amount;
+        if (r.frequency === "monthly") {
+          const [y, m] = t.date.split("-").map(Number);
+          const day = Math.min(Number(r.day) || 1, new Date(y, m, 0).getDate());
+          t.date = `${t.date.slice(0, 8)}${String(day).padStart(2, "0")}`;
+        }
+      });
+    }
     this.save();
+  }
+
+  // ---- bills are always recurring ----
+  // A Bill category's schedule is its monthly recurring rule.
+  billRule(categoryId) {
+    return this.data.recurring.find((r) => r.category === categoryId && r.frequency === "monthly");
+  }
+  defaultCashAccount() {
+    return this.data.accounts.find((a) => a.type === "bank" || a.type === "cash")?.name || "";
+  }
+  // Setting a due day on a Bill (Budget tab) creates its monthly recurring
+  // bill, or moves an existing one to the new day.
+  setBillDueDay(categoryId, day, mKey) {
+    const rule = this.billRule(categoryId);
+    if (rule) {
+      this.updateRecurring(rule.id, { day });
+    } else {
+      const cat = this.category(categoryId);
+      this.data.recurring.push({
+        id: uid(), name: cat?.name || "Bill", amount: Number(this.plannedAmount(mKey, categoryId)) || 0,
+        category: categoryId, frequency: "monthly", day, account: this.defaultCashAccount(),
+        person: this.data.people[0], subscription: false, description: "",
+      });
+    }
+    this.generateRecurringForMonth(mKey);
+    this.generateRecurringForMonth(monthKey(new Date()));
+    this.save();
+  }
+  // Logging a bill that isn't recurring yet: the payment becomes this month's
+  // occurrence of a new monthly bill on the same day, for the same amount.
+  addRecurringBillFrom(tx) {
+    const cat = this.category(tx.category);
+    const rule = {
+      id: uid(), name: cat?.name || tx.description || "Bill", amount: tx.amount, category: tx.category,
+      frequency: "monthly", day: Number(tx.date.slice(8, 10)), account: tx.account, person: tx.person,
+      subscription: false, description: tx.description || "",
+    };
+    this.data.recurring.push(rule);
+    const created = { id: uid(), paid: true, ...tx, recurringId: rule.id };
+    this.data.transactions.push(created);
+    this.data.generatedRecurring.push(`${rule.id}:${monthKey(tx.date)}`);
+    this.save();
+    this.generateRecurringForMonth(monthKey(new Date()));
+    return created;
+  }
+  // This month's (of `dateISO`) generated entry for a recurring rule, if any.
+  occurrenceFor(ruleId, dateISO) {
+    const mKey = monthKey(dateISO);
+    return this.data.transactions.find((t) => t.recurringId === ruleId && monthKey(t.date) === mKey);
   }
   deleteRecurring(id) {
     this.data.recurring = this.data.recurring.filter((r) => r.id !== id);

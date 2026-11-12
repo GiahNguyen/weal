@@ -1,5 +1,5 @@
 import { store } from "../store.js";
-import { el, todayISO, uid, moneyInput, parseMoney, formatCurrency } from "../utils.js";
+import { el, todayISO, uid, moneyInput, parseMoney, formatCurrency, formatDate } from "../utils.js";
 
 const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt Payment", saving: "Savings Contribution" };
 
@@ -44,6 +44,14 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
   let payrollChecked = false;
   let payrollTouched = false;
 
+  // Bills are always recurring. A new bill either becomes a monthly bill, or —
+  // if it already is one — pays off this month's entry instead of adding a
+  // second copy of the same bill.
+  const billBox = el("div", { class: "payroll-box", hidden: true });
+  let billMode = null; // "repeat" | "pay-existing" | null
+  let billOccurrence = null;
+  let billChecked = true;
+
   form.append(
     el("div", { class: "form-grid" }, [
       el("div", {}, [el("label", {}, "Date"), el("input", { type: "date", name: "date", value: existing?.date || defaultDateFor(defaultMonth), required: true })]),
@@ -51,6 +59,7 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
     ]),
     el("div", { style: "margin-top:12px" }, [el("label", {}, "Category"), catSelect]),
     payrollBox,
+    billBox,
     el("div", { class: "form-grid", style: "margin-top:12px" }, [
       el("div", {}, [el("label", {}, "Account"), accountSelect]),
       el("div", {}, [el("label", {}, "Person"), personSelect]),
@@ -89,9 +98,46 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
         payrollDeductions.map((d) => `${d.cat.name} ${formatCurrency(d.amount, symbol)}`).join(" · ")),
     );
   }
+  function refreshBill() {
+    billBox.innerHTML = "";
+    billBox.hidden = true;
+    billMode = null;
+    billOccurrence = null;
+    if (existing) return;
+    const cat = store.category(catSelect.value);
+    if (cat?.group !== "bill") return;
+    const date = form.elements.date.value || todayISO();
+    const rule = store.billRule(cat.id);
+    const checkbox = (id, text) => el("div", { style: "display:flex;align-items:center;gap:8px" }, [
+      el("input", { type: "checkbox", id, style: "width:auto", checked: billChecked ? "checked" : null, onchange: (e) => { billChecked = e.target.checked; } }),
+      el("label", { for: id, style: "margin:0" }, text),
+    ]);
+    if (!rule) {
+      billMode = "repeat";
+      const day = Number(date.slice(8, 10));
+      billBox.append(checkbox("bill-repeat", `Repeat every month on day ${day}`),
+        el("div", { class: "hint", style: "margin-top:4px" }, "Bills are tracked as monthly bills — it'll show on the Calendar and be deducted each month on that day."));
+    } else {
+      billOccurrence = store.occurrenceFor(rule.id, date);
+      if (billOccurrence && !billOccurrence.paid) {
+        billMode = "pay-existing";
+        billBox.append(checkbox("bill-pay", `This is the ${rule.name} bill due ${formatDate(billOccurrence.date)} — mark it paid`),
+          el("div", { class: "hint", style: "margin-top:4px" }, "Untick to add this as a separate extra payment instead."));
+      } else {
+        billBox.append(el("div", { class: "hint" }, billOccurrence
+          ? `${rule.name} is already a monthly bill and this month's is marked paid — this adds an extra payment.`
+          : `${rule.name} is already a monthly bill.`));
+      }
+    }
+    billBox.hidden = false;
+  }
+
   catSelect.addEventListener("change", refreshPayroll);
   form.elements.date.addEventListener("change", refreshPayroll);
+  catSelect.addEventListener("change", refreshBill);
+  form.elements.date.addEventListener("change", refreshBill);
   refreshPayroll();
+  refreshBill();
 
   const formId = "tx-form-" + uid();
   form.id = formId;
@@ -120,6 +166,8 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
     };
     if (existing) store.updateTransaction(existing.id, payload);
     else if (payrollChecked && payrollDeductions.length) store.addPaycheck(payload, payrollDeductions);
+    else if (billMode === "pay-existing" && billChecked) store.updateTransaction(billOccurrence.id, { ...payload, paid: true });
+    else if (billMode === "repeat" && billChecked) store.addRecurringBillFrom(payload);
     else store.addTransaction(payload);
     backdrop.remove();
   });

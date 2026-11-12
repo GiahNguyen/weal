@@ -77,6 +77,10 @@ export function render(container, ctx) {
     const totalActual = rows.reduce((s, r) => s + r.actual, 0);
     const showTag = key === "expense" || key === "bill";
     const isIncome = key === "income";
+    // Bills are always recurring: each one gets a due day, which is its
+    // monthly recurring bill (Calendar + deducted on that day).
+    const isBill = key === "bill";
+    const rowClass = `budget-row${showTag ? "" : " no-tag"}${isBill ? " has-due" : ""}`;
     const totalLeft = leftInfo(key, totalProjected, totalActual, symbol);
 
     const nameInput = el("input", { type: "text", placeholder: `New ${label.toLowerCase()} category…` });
@@ -102,9 +106,10 @@ export function render(container, ctx) {
       // via a mobile media query, without needing a second, duplicated set
       // of elements the way the read-only transactions list needed.
       el("div", { style: "padding:4px 20px 16px" }, [
-        el("div", { class: `budget-row budget-row-head${showTag ? "" : " no-tag"}` }, [
+        el("div", { class: `${rowClass} budget-row-head` }, [
           el("span", { class: "b-cat muted" }, "Category"),
           showTag ? el("span", { class: "b-tag muted" }, "Tag") : null,
+          isBill ? el("span", { class: "b-due muted" }, "Due day") : null,
           el("span", { class: "b-proj muted" }, "Projected"),
           el("span", { class: "b-actual muted" }, "Actual"),
           el("span", { class: "b-left muted" }, isIncome ? "Remaining" : "Left"),
@@ -118,7 +123,8 @@ export function render(container, ctx) {
           const short = isIncome && r.projected > 0 && r.actual < r.projected;
           const reached = (key === "saving" || key === "debt") && r.projected > 0 && r.actual >= r.projected;
           const left = leftInfo(key, r.projected, r.actual, symbol);
-          return el("div", { class: `budget-row${showTag ? "" : " no-tag"}` }, [
+          const rule = isBill ? store.billRule(r.cat.id) : null;
+          return el("div", { class: rowClass }, [
             el("input", {
               class: "b-cat", type: "text", value: r.cat.name,
               onchange: (e) => { if (e.target.value.trim()) store.updateCategory(r.cat.id, { name: e.target.value.trim() }); },
@@ -130,9 +136,21 @@ export function render(container, ctx) {
               el("option", { value: "need", selected: r.cat.tag === "need" ? "selected" : null }, "Need"),
               el("option", { value: "want", selected: r.cat.tag === "want" ? "selected" : null }, "Want"),
             ]) : null,
+            isBill ? el("input", {
+              class: "b-due", type: "number", min: "1", max: "31", placeholder: "Day", value: rule?.day ?? "",
+              title: "Day of the month this bill is due",
+              onchange: (e) => {
+                const day = parseInt(e.target.value, 10);
+                if (day >= 1 && day <= 31) store.setBillDueDay(r.cat.id, day, mKey);
+              },
+            }) : null,
             moneyInput({
               class: "b-proj", value: r.projected || "", placeholder: "Projected",
-              onchange: (e) => store.setBudget(mKey, r.cat.id, parseMoney(e.target.value)),
+              onchange: (e) => {
+                const amount = parseMoney(e.target.value);
+                store.setBudget(mKey, r.cat.id, amount);
+                if (rule) store.updateRecurring(rule.id, { amount });
+              },
             }),
             el("div", { class: "b-actual" }, formatCurrency(r.actual, symbol)),
             el("div", { class: `b-left ${left.tone}` }, left.text),
