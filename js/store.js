@@ -551,7 +551,16 @@ class Store {
       .reduce((sum, c) => sum + (Number(this.plannedAmount(mKey, c.id)) || 0), 0);
     let spent = 0;
     groups.forEach((g) => this.categoryActuals(mKey, g).forEach((amount) => { spent += amount; }));
-    return { budgeted: cents(budgeted), spent: cents(spent), left: cents(budgeted - spent) };
+    // Separate question: does the whole plan (spending + savings + debt) fit
+    // projected income? planOver is how far it doesn't — 0 when it fits or
+    // no projected income is set — so the Buffer only speaks up when needed.
+    const plannedFor = (gs) => this.data.categories
+      .filter((c) => gs.includes(c.group))
+      .reduce((sum, c) => sum + (Number(this.plannedAmount(mKey, c.id)) || 0), 0);
+    const income = plannedFor(["income"]);
+    const wholePlan = plannedFor(["expense", "bill", "debt", "saving"]);
+    const planOver = income > 0 && wholePlan > income ? wholePlan - income : 0;
+    return { budgeted: cents(budgeted), spent: cents(spent), left: cents(budgeted - spent), income: cents(income), planOver: cents(planOver) };
   }
 
   // ---- savings goals ----

@@ -228,6 +228,7 @@ function mobileSwitcher(mKey, symbol, nws) {
     usedBar(l),
     ...[["Budgeted (expenses + bills)", l.budgeted], ["Spent so far", l.spent]].map(([label, value]) =>
       el("div", { class: "sw-row" }, [el("div", { class: "sw-row-top" }, [el("span", { class: "sw-name" }, label), el("span", {}, formatCurrency(value, symbol))])])),
+    planOverNote(l, symbol),
   ]);
 
   const panels = [
@@ -272,9 +273,21 @@ function bufferCard(mKey, symbol) {
       statTile("Spent So Far", l.spent, symbol, "ShoppingCart", "orange"),
     ]),
     el("div", { style: "margin-top:14px" }, [usedBar(l)]),
+    planOverNote(l, symbol),
     el("p", { class: "hint" }, l.budgeted
       ? "Expenses and bills only — savings, investments and debt payments aren't counted as spending."
       : "Set projected amounts on your Expenses and Bills below to see how much you have left to spend."),
+  ]);
+}
+
+// Shown only when the whole plan (expenses, bills, savings, debt) is bigger
+// than projected income — otherwise projected income isn't part of the Buffer.
+function planOverNote(l, symbol) {
+  if (!l.planOver) return null;
+  return el("p", { class: "hint tone-warn", style: "margin-top:12px" }, [
+    "Your budgets add up to ",
+    el("strong", {}, `${formatCurrency(l.planOver, symbol)} more`),
+    ` than your projected income (${formatCurrency(l.income, symbol)}).`,
   ]);
 }
 
