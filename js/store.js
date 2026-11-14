@@ -539,16 +539,19 @@ class Store {
       .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   }
 
-  // How much of this month's projected income is left to spend in total:
-  // projected income − everything spent so far. Shared by the Budget tab's
-  // desktop Buffer card and mobile Buffer panel so they always agree.
+  // How much is left in this month's spending budgets: Expenses + Bills,
+  // projected minus actual — the same totals shown on those two section
+  // headers in the Budget tab, so the Buffer always matches them. Savings,
+  // investments and debt payments aren't "spending", so they're left out.
   leftToSpend(mKey) {
     const cents = (v) => Math.round(v * 100) / 100;
-    const income = this.data.categories
-      .filter((c) => c.group === "income")
+    const groups = ["expense", "bill"];
+    const budgeted = this.data.categories
+      .filter((c) => groups.includes(c.group))
       .reduce((sum, c) => sum + (Number(this.plannedAmount(mKey, c.id)) || 0), 0);
-    const spent = this.totalsForMonth(mKey).spent;
-    return { income: cents(income), spent: cents(spent), left: cents(income - spent) };
+    let spent = 0;
+    groups.forEach((g) => this.categoryActuals(mKey, g).forEach((amount) => { spent += amount; }));
+    return { budgeted: cents(budgeted), spent: cents(spent), left: cents(budgeted - spent) };
   }
 
   // ---- savings goals ----

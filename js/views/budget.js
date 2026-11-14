@@ -224,9 +224,9 @@ function mobileSwitcher(mKey, symbol, nws) {
   const l = store.leftToSpend(mKey);
   const bufferPanel = panel("Buffer", [
     el("div", { class: `sw-big ${l.left >= 0 ? "tone-good" : "tone-warn"}` }, formatCurrency(Math.abs(l.left), symbol)),
-    el("div", { class: "muted", style: "font-size:12.5px;margin-bottom:8px" }, l.left >= 0 ? "left to spend this month" : "spent over your projected income"),
+    el("div", { class: "muted", style: "font-size:12.5px;margin-bottom:8px" }, l.left >= 0 ? "left to spend this month" : "over your spending budget"),
     usedBar(l),
-    ...[["Projected income", l.income], ["Spent so far", l.spent]].map(([label, value]) =>
+    ...[["Budgeted (expenses + bills)", l.budgeted], ["Spent so far", l.spent]].map(([label, value]) =>
       el("div", { class: "sw-row" }, [el("div", { class: "sw-row-top" }, [el("span", { class: "sw-name" }, label), el("span", {}, formatCurrency(value, symbol))])])),
   ]);
 
@@ -256,9 +256,8 @@ function panel(title, children) {
   return el("div", { class: "switcher-panel card" }, [el("h3", { style: "margin-bottom:8px" }, title), ...children]);
 }
 
-// One number: how much of this month's projected income is left to spend
-// (projected income − spent so far). Per-category plans live in the rows
-// below and the 50/30/20 snapshot, so this stays a single, plain answer.
+// One number: how much is left in this month's spending budgets (Expenses +
+// Bills, projected − actual). Matches the totals on those section headers.
 function bufferCard(mKey, symbol) {
   const l = store.leftToSpend(mKey);
   return el("div", { class: "card desktop-only", style: "margin-bottom:16px" }, [
@@ -266,22 +265,24 @@ function bufferCard(mKey, symbol) {
     el("div", { class: "hero-banner", style: "margin:0 0 16px" },
       l.left >= 0
         ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(l.left, symbol)), " left to spend this month"]
-        : ["You've spent ", el("span", { class: "amt tone-warn" }, formatCurrency(-l.left, symbol)), " more than your projected income"]
+        : ["You're ", el("span", { class: "amt tone-warn" }, formatCurrency(-l.left, symbol)), " over your spending budget this month"]
     ),
     el("div", { class: "grid buffer-tiles" }, [
-      statTile("Projected Income", l.income, symbol, "Wallet", "good"),
+      statTile("Budgeted (Expenses + Bills)", l.budgeted, symbol, "ClipboardList", "violet"),
       statTile("Spent So Far", l.spent, symbol, "ShoppingCart", "orange"),
     ]),
     el("div", { style: "margin-top:14px" }, [usedBar(l)]),
-    el("p", { class: "hint" }, l.income ? "" : "Set a projected amount on your income categories below to see how much you have left."),
+    el("p", { class: "hint" }, l.budgeted
+      ? "Expenses and bills only — savings, investments and debt payments aren't counted as spending."
+      : "Set projected amounts on your Expenses and Bills below to see how much you have left to spend."),
   ]);
 }
 
-// How much of projected income has been spent; amber once it's all gone.
+// How much of the spending budget has been used; amber once it's all gone.
 function usedBar(l) {
-  const pct = l.income > 0 ? Math.min(100, (l.spent / l.income) * 100) : (l.spent > 0 ? 100 : 0);
+  const pct = l.budgeted > 0 ? Math.min(100, (l.spent / l.budgeted) * 100) : (l.spent > 0 ? 100 : 0);
   return el("div", { class: "meter", style: "margin-bottom:0" }, [
-    el("div", { class: "meter-head" }, [el("span", {}, "Income used"), el("span", {}, `${pct.toFixed(0)}%`)]),
+    el("div", { class: "meter-head" }, [el("span", {}, "Budget used"), el("span", {}, `${pct.toFixed(0)}%`)]),
     el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${l.left < 0 ? "warn" : ""}`, style: `width:${pct}%` })]),
   ]);
 }
