@@ -539,6 +539,26 @@ class Store {
       .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
   }
 
+  // How much of this month's projected income is left to spend in total
+  // (income − spent so far), split into what's still earmarked for budgeted
+  // categories (planned but not yet spent, e.g. a bill due later this month)
+  // and what's free to spend. Shared by the Budget tab's desktop Buffer card
+  // and mobile Buffer panel so they always agree.
+  leftToSpend(mKey) {
+    const cents = (v) => Math.round(v * 100) / 100;
+    const spendGroups = ["expense", "bill", "debt", "saving"];
+    const planned = (c) => Number(this.plannedAmount(mKey, c.id)) || 0;
+    const income = this.data.categories.filter((c) => c.group === "income").reduce((sum, c) => sum + planned(c), 0);
+    const spent = this.totalsForMonth(mKey).spent;
+    const actuals = new Map();
+    spendGroups.forEach((g) => this.categoryActuals(mKey, g).forEach((amount, id) => actuals.set(id, amount)));
+    const stillBudgeted = this.data.categories
+      .filter((c) => spendGroups.includes(c.group))
+      .reduce((sum, c) => sum + Math.max(0, planned(c) - (actuals.get(c.id) || 0)), 0);
+    const left = income - spent;
+    return { income: cents(income), spent: cents(spent), left: cents(left), stillBudgeted: cents(stillBudgeted), free: cents(left - stillBudgeted) };
+  }
+
   // ---- savings goals ----
   addSavingsGoal(g) {
     this.data.savingsGoals.push({ id: uid(), saved: 0, ...g });

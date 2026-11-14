@@ -182,7 +182,6 @@ export function render(container, ctx) {
 // Needs, Wants, Savings and Debt, each listing its categories with how much
 // is left against the projection, so "am I under or over?" is one glance.
 function mobileSwitcher(mKey, symbol, nws) {
-  const projectedOf = (cats) => cats.reduce((s, c) => s + (Number(store.plannedAmount(mKey, c.id)) || 0), 0);
   const catsFor = (groups, tag) => store.data.categories.filter((c) => groups.includes(c.group) && (!tag || c.tag === tag));
   const actualOf = (c) => store.categoryActuals(mKey, c.group).get(c.id) || 0;
 
@@ -222,15 +221,18 @@ function mobileSwitcher(mKey, symbol, nws) {
     ]);
   };
 
-  const projectedIncome = projectedOf(catsFor(["income"]));
-  const budgeted = projectedOf(catsFor(["expense", "bill", "debt", "saving"]));
-  const buffer = projectedIncome - budgeted;
+  const l = store.leftToSpend(mKey);
   const bufferPanel = panel("Buffer", [
-    el("div", { class: `sw-big ${buffer >= 0 ? "tone-good" : "tone-bad"}` }, formatCurrency(buffer, symbol)),
-    el("div", { class: "muted", style: "font-size:12.5px;margin-bottom:8px" }, buffer >= 0 ? "left to budget from projected income" : "budgeted over projected income"),
-    el("div", { class: "meter-track" }, [el("div", { class: `meter-fill ${buffer < 0 ? "over" : ""}`, style: `width:${projectedIncome > 0 ? Math.min(100, (budgeted / projectedIncome) * 100) : 0}%` })]),
-    el("div", { class: "sw-row" }, [el("div", { class: "sw-row-top" }, [el("span", { class: "sw-name" }, "Projected income"), el("span", {}, formatCurrency(projectedIncome, symbol))])]),
-    el("div", { class: "sw-row" }, [el("div", { class: "sw-row-top" }, [el("span", { class: "sw-name" }, "Budgeted"), el("span", {}, formatCurrency(budgeted, symbol))])]),
+    el("div", { class: `sw-big ${l.left >= 0 ? "tone-good" : "tone-warn"}` }, formatCurrency(Math.abs(l.left), symbol)),
+    el("div", { class: "muted", style: "font-size:12.5px;margin-bottom:8px" }, l.left >= 0 ? "left to spend this month" : "spent over your projected income"),
+    stackBar(l),
+    stackLegend(),
+    ...[
+      ["Projected income", l.income],
+      ["Spent so far", l.spent],
+      ["Still budgeted", l.stillBudgeted],
+      ["Free to spend", l.free],
+    ].map(([label, value]) => el("div", { class: "sw-row" }, [el("div", { class: "sw-row-top" }, [el("span", { class: "sw-name" }, label), el("span", {}, formatCurrency(value, symbol))])])),
   ]);
 
   const panels = [
@@ -259,46 +261,47 @@ function panel(title, children) {
   return el("div", { class: "switcher-panel card" }, [el("h3", { style: "margin-bottom:8px" }, title), ...children]);
 }
 
-// How much room is left in the plan itself — total projected income (the
-// targets set on Income categories below, not what's actually been
-// deposited yet) minus everything projected to go out across Expenses,
-// Bills, Debt Payments, and Savings & Investments. This is about whether
-// the budget as planned fits the income as planned; how actual spending is
-// tracking against it is what the group cards below are for.
+// How much of this month's projected income is left to spend in total
+// (projected income − spent so far), and of that, how much is still
+// earmarked for budgeted categories you haven't spent yet (e.g. a bill due
+// later) versus free to spend. Numbers come from store.leftToSpend().
 function bufferCard(mKey, symbol) {
-  const projectedFor = (key) => {
-    const cats = store.data.categories.filter((c) => c.group === key);
-    return cats.reduce((s, c) => s + (Number(store.plannedAmount(mKey, c.id)) || 0), 0);
-  };
-  const projectedIncome = projectedFor("income");
-  const budgeted = ["expense", "bill", "debt", "saving"].reduce((sum, key) => sum + projectedFor(key), 0);
-  const buffer = projectedIncome - budgeted;
-  const pctAllocated = projectedIncome > 0 ? Math.min(100, (budgeted / projectedIncome) * 100) : 0;
-  const tone = buffer >= 0 ? "good" : "bad";
-
+  const l = store.leftToSpend(mKey);
   return el("div", { class: "card desktop-only", style: "margin-bottom:16px" }, [
     el("h3", {}, "Buffer"),
     el("div", { class: "hero-banner", style: "margin:0 0 16px" },
-      buffer >= 0
-        ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(buffer, symbol)), " left to budget from your projected income"]
-        : ["You've budgeted ", el("span", { class: "amt tone-bad" }, formatCurrency(Math.abs(buffer), symbol)), " more than your projected income"]
+      l.left >= 0
+        ? ["You have ", el("span", { class: "amt tone-good" }, formatCurrency(l.left, symbol)), " left to spend this month"]
+        : ["You've spent ", el("span", { class: "amt tone-warn" }, formatCurrency(-l.left, symbol)), " more than your projected income"]
     ),
-    el("div", { class: "grid grid-3" }, [
-      statTile("Projected Income", projectedIncome, symbol, "Wallet", "good"),
-      statTile("Budgeted", budgeted, symbol, "ClipboardList", "violet"),
-      statTile("Buffer", buffer, symbol, "PiggyBank", tone),
+    el("div", { class: "grid grid-4" }, [
+      statTile("Projected Income", l.income, symbol, "Wallet", "good"),
+      statTile("Spent So Far", l.spent, symbol, "ShoppingCart", "orange"),
+      statTile("Still Budgeted", l.stillBudgeted, symbol, "ClipboardList", "violet"),
+      statTile("Free to Spend", l.free, symbol, "PiggyBank", l.free >= 0 ? "good" : "warn"),
     ]),
-    el("div", { class: "meter", style: "margin-top:14px" }, [
-      el("div", { class: "meter-head" }, [
-        el("span", {}, "Budgeted vs. Projected Income"),
-        el("span", {}, `${pctAllocated.toFixed(0)}%`),
-      ]),
-      el("div", { class: "meter-track" }, [
-        el("div", { class: `meter-fill ${buffer < 0 ? "over" : ""}`, style: `width:${pctAllocated}%` }),
-      ]),
-    ]),
-    el("p", { class: "hint" }, projectedIncome ? "" : "Set a projected amount on your income categories below to see your buffer."),
+    el("div", { style: "margin-top:14px" }, [stackBar(l), stackLegend()]),
+    el("p", { class: "hint" }, l.income ? "" : "Set a projected amount on your income categories below to see how much you have left."),
   ]);
+}
+
+// One bar across projected income: spent | still budgeted | free. If
+// spending has passed projected income, it's simply a full "spent" bar.
+function stackBar(l) {
+  const base = Math.max(l.income, l.spent, 1);
+  const width = (v) => `${Math.max(0, Math.min(100, (v / base) * 100))}%`;
+  const planned = Math.max(0, Math.min(l.stillBudgeted, l.income - l.spent));
+  return el("div", { class: "stack-track" }, [
+    el("div", { class: "stack-seg spent", style: `width:${width(l.spent)}` }),
+    el("div", { class: "stack-seg planned", style: `width:${width(planned)}` }),
+    el("div", { class: "stack-seg free", style: `width:${width(Math.max(0, l.free))}` }),
+  ]);
+}
+
+function stackLegend() {
+  return el("div", { class: "stack-legend" }, [["spent", "Spent"], ["planned", "Still budgeted"], ["free", "Free to spend"]].map(([cls, label]) =>
+    el("span", {}, [el("i", { class: `stack-dot ${cls}` }), label])
+  ));
 }
 
 function statTile(label, value, symbol, iconName, tone) {

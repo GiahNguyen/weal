@@ -194,6 +194,8 @@ body {
 }
 .stat-icon.tone-good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--success-text); }
 .stat-icon.tone-bad { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.stat-icon.tone-orange { background: color-mix(in srgb, var(--orange) 14%, transparent); color: var(--orange); }
+.stat-icon.tone-warn { background: color-mix(in srgb, var(--yellow) 18%, transparent); color: var(--warn-text); }
 .stat-icon.tone-violet { background: color-mix(in srgb, var(--violet) 14%, transparent); color: var(--violet); }
 
 /* Section block: a grouped list with a header bar, used to replicate
@@ -554,3 +556,13 @@ input[type="date"] { max-width: 200px; }
   border-radius: 12px; box-shadow: var(--shadow); font-size: 13.5px; max-width: calc(100vw - 32px);
 }
 @media (max-width: 760px) { .update-bar { bottom: 84px; } }
+
+/* Budget tab Buffer: one bar across projected income — spent | still budgeted | free. */
+.stack-track { display: flex; height: 10px; border-radius: 6px; background: var(--grid); overflow: hidden; }
+.stack-seg { height: 100%; }
+.stack-seg.spent, .stack-dot.spent { background: var(--orange); }
+.stack-seg.planned, .stack-dot.planned { background: var(--violet); }
+.stack-seg.free, .stack-dot.free { background: var(--good); }
+.stack-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 12px; color: var(--text-secondary); }
+.stack-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.stack-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; }
