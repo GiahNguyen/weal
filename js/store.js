@@ -478,6 +478,25 @@ class Store {
       .sort((a, b) => a.date - b.date);
   }
 
+  // Bills check themselves off as paid from midnight on their due date.
+  // Only this month's bills are touched (older unticked months are left as
+  // they are), and each entry only once — autoChecked — so unticking a bill
+  // that didn't actually go out sticks.
+  autoCheckDueBills() {
+    const today = dateToISO(new Date());
+    const monthStart = `${today.slice(0, 7)}-01`;
+    this.generateRecurringForMonth(today.slice(0, 7));
+    let changed = false;
+    this.data.transactions.forEach((t) => {
+      if (!t.recurringId || t.paid || t.autoChecked || t.date > today || t.date < monthStart) return;
+      t.paid = true;
+      t.autoChecked = true;
+      changed = true;
+    });
+    if (changed) this.save();
+    return changed;
+  }
+
   generateRecurringForMonth(mKey) {
     const [y, m] = mKey.split("-").map(Number);
     const already = new Set(this.data.generatedRecurring);

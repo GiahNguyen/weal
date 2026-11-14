@@ -225,6 +225,7 @@ sync.onSyncConflict(showConflictBanner);
 
 function rerender() {
   store.generateRecurringForMonth(state.mKey);
+  store.autoCheckDueBills();
   if (!isVisible(state.route)) state.route = "dashboard";
   const root = document.getElementById("app-root");
   root.innerHTML = "";
@@ -261,3 +262,20 @@ window.addEventListener("pageshow", (event) => {
 });
 
 startUpdateChecks();
+
+// Bills due today check themselves off at midnight (store.autoCheckDueBills).
+// rerender() covers opening the app; this covers it being left open
+// overnight, and returning to it after the timer was paused in the
+// background (phones suspend timers).
+function scheduleMidnightCheck() {
+  const now = new Date();
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+  setTimeout(() => {
+    if (store.autoCheckDueBills()) rerender();
+    scheduleMidnightCheck();
+  }, nextMidnight - now);
+}
+scheduleMidnightCheck();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && store.autoCheckDueBills()) rerender();
+});
