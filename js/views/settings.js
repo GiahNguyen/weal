@@ -232,10 +232,11 @@ function renderGeneralTab(wrap, container) {
       el("p", { class: "hint" }, sync.isEnabled()
         ? "Your data syncs to your other devices (see Sync above). A local copy is also always kept in this browser."
         : "Everything is stored locally in this browser only — nothing leaves your device unless you sign in to Sync above."),
-      el("div", { style: "display:flex;gap:8px;margin-top:8px" }, [
+      el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px" }, [
         el("button", {
           class: "btn", onclick: () => downloadFile("weal-backup.json", JSON.stringify(store.data, null, 2), "application/json"),
         }, "Export full backup (JSON)"),
+        el("button", { class: "btn", onclick: restoreBackup }, "Restore backup"),
         el("button", {
           class: "btn btn-danger", onclick: () => {
             if (confirm(isDemo ? "Start the demo over?" : "This clears all data in this browser. Continue?")) { storage.clear(); location.reload(); }
@@ -246,6 +247,19 @@ function renderGeneralTab(wrap, container) {
   );
 
   container.appendChild(wrap);
+}
+
+function restoreBackup() {
+  const input = el("input", { type: "file", accept: ".json,application/json" });
+  input.addEventListener("change", async () => {
+    let data = null;
+    try { data = JSON.parse(await input.files[0].text()); } catch { /* reported below */ }
+    if (!Array.isArray(data?.transactions) || !Array.isArray(data?.categories)) { alert("That file isn't a Weal backup."); return; }
+    if (!confirm("Replace the budget in this browser with the backup?")) return;
+    store.replaceAll(data);
+    store.save(); // so it also reaches your other devices, if you sync
+  });
+  input.click();
 }
 
 let stopSyncStatus = null;
@@ -260,10 +274,10 @@ function syncCard() {
     const s = sync.getStatus();
     if (!s.enabled) {
       const row = el("div", { style: "margin-top:10px" }, [button("Sign in or create account", signIn, "btn-primary")]);
-      body.append(el("p", { class: "hint" }, "Sign in to keep this budget on your phone, laptop and anywhere else you sign in. Without it, your budget stays in this browser."), row);
+      body.append(el("p", { class: "hint" }, "Your budget is saved in this browser. Signing in keeps it in step on your phone, laptop and anywhere else you sign in."), row);
       const unavailable = (text) => row.replaceChildren(el("p", { class: "hint" }, text));
       if (isDemo) unavailable("Sync is off in the demo.");
-      else getMethods().then((methods) => { if (!methods) unavailable("Sign-in isn't set up on this server yet. The README explains how."); });
+      else getMethods().then((methods) => { if (!methods) unavailable("This copy of Weal has no sign-in, so export a backup now and then. To sync devices, host your own copy: the README explains how."); });
       return;
     }
     body.append(
