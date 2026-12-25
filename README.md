@@ -6,8 +6,6 @@
 
 [![A 30-second look at Weal](docs/demo.gif)](docs/demo.mp4)
 
-[Watch it with sound](docs/demo.mp4)
-
 ## Start using it
 
 You don't need to code, install anything or sign up.
