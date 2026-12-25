@@ -4,7 +4,7 @@
 
 **Budgeting made easy.** Weal is a free, open-source budget tracker with no ads, no subscription and no bank login. Plan the month, log what you spend, and see what's left. It runs in the browser on your phone or laptop, keeps your budget on your device, and syncs only if you sign in.
 
-<a href="docs/demo.mp4"><img src="docs/demo.webp" alt="A 30-second look at Weal" width="100%"></a>
+<img src="docs/demo.webp" alt="A 30-second look at Weal" width="100%">
 
 ## Start using it
 
