@@ -160,7 +160,7 @@ function buildShell() {
   ));
 
   const sidebar = el("div", { class: "sidebar" }, [
-    el("div", { class: "brand" }, [wealLogo(20), el("span", { class: "brand-accent" }, "Weal"), el("span", { class: "beta-badge" }, "Beta")]),
+    el("div", { class: "brand" }, [wealLogo(20), el("span", { class: "brand-accent" }, "Weal")]),
     ...visibleKeys().map((key) => [key, VIEWS[key]]).map(([key, v]) =>
       el("a", { class: `nav-link${state.route === key ? " active" : ""}`, "data-route": key }, [
         icon(v.icon, { size: 17 }), el("span", {}, v.label),

@@ -47,7 +47,7 @@ export function render(container, ctx) {
     const notes = [...store.data.bugNotes].sort((a, b) => b.createdAt - a.createdAt);
 
     if (!notes.length) {
-      list.appendChild(el("div", { class: "empty-state" }, "No notes yet — anything you spot while using the beta goes here."));
+      list.appendChild(el("div", { class: "empty-state" }, "No notes yet — anything you spot while using Weal goes here."));
       return;
     }
 
@@ -110,7 +110,7 @@ export function render(container, ctx) {
   }
 
   wrap.append(
-    el("div", { class: "hint", style: "margin-bottom:14px" }, "This is a beta — jot down anything you run into so it can get fixed later. Notes sync across your devices like everything else."),
+    el("div", { class: "hint", style: "margin-bottom:14px" }, "Jot down anything you run into so it can get fixed later. Notes sync across your devices like everything else."),
     form,
     list
   );

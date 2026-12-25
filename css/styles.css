@@ -98,11 +98,6 @@ body {
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; padding: 0 10px 22px; color: var(--text-primary); }
 .brand-accent { color: var(--blue); }
 .brand svg { color: var(--blue); }
-.beta-badge {
-  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
-  color: var(--orange); background: color-mix(in srgb, var(--orange) 15%, transparent);
-  border-radius: 999px; padding: 2px 7px; margin-left: -2px;
-}
 
 .weal-logo { position: relative; flex-shrink: 0; color: var(--blue); }
 .nav-link {

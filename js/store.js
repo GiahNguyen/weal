@@ -584,7 +584,7 @@ class Store {
     this.save();
   }
 
-  // ---- bug/issue notes (beta feedback log) ----
+  // ---- bug/issue notes ----
   addBugNote({ text, type }) {
     this.data.bugNotes.push({ id: uid(), text, type: type || "bug", resolved: false, createdAt: Date.now() });
     this.save();
