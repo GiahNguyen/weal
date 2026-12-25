@@ -274,7 +274,7 @@ function syncCard() {
     const s = sync.getStatus();
     if (!s.enabled) {
       const row = el("div", { style: "margin-top:10px" }, [button("Sign in or create account", signIn, "btn-primary")]);
-      body.append(el("p", { class: "hint" }, "Your budget is saved in this browser. Signing in keeps it in step on your phone, laptop and anywhere else you sign in."), row);
+      body.append(el("p", { class: "hint" }, "Your budget is saved in this browser. Signing in keeps it in sync on your phone, laptop and anywhere else you sign in."), row);
       const unavailable = (text) => row.replaceChildren(el("p", { class: "hint" }, text));
       if (isDemo) unavailable("Sync is off in the demo.");
       else getMethods().then((methods) => { if (!methods) unavailable("This copy of Weal has no sign-in, so export a backup now and then. To sync devices, host your own copy: the README explains how."); });

@@ -1,16 +1,34 @@
-![Weal: know what's left to spend](docs/banner.png)
+![Weal: budgeting made easy](docs/banner.png)
 
 # Weal
 
-A budget app for you and your household. Plan the month, log what you spend, and see what's left. It runs in the browser on your phone or laptop, keeps your budget on your device, and syncs only if you sign in.
+**Budgeting made easy.** Weal is a free, open-source budget tracker with no ads, no subscription and no bank login. Plan the month, log what you spend, and see what's left. It runs in the browser on your phone or laptop, keeps your budget on your device, and syncs only if you sign in.
 
-[![A 17-second look at Weal](docs/demo.gif)](docs/demo.mp4)
+[![A 30-second look at Weal](docs/demo.gif)](docs/demo.mp4)
 
 [Watch it with sound](docs/demo.mp4)
 
-## Try it
+## Start using it
 
-You need [Node.js](https://nodejs.org) 22.13 or later. There is nothing to install or build for this step.
+You don't need to code, install anything or sign up.
+
+- **[Open Weal](https://giahnguyen.github.io/weal/)** and start your own budget. A short tour shows you around.
+- **[Try the demo](https://giahnguyen.github.io/weal/?demo)** to look around a made-up household first.
+
+**Where your budget lives:** in your browser, on your device. It isn't sent anywhere, so nobody else can see it, and nobody can recover it for you either.
+
+- Export a backup now and then from **Settings → Data**. **Restore backup** loads it into any browser.
+- **On an iPhone or iPad,** tap Share, then **Add to Home Screen**, and use Weal from that icon. Safari can [delete a site's saved data](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/) after seven days of use without a visit to that site.
+
+Want your budget on more than one device? [Host your own copy](#host-your-own), which adds sign-in and sync.
+
+### Run it on your own computer
+
+**With an AI coding assistant:** use one that can run commands on your computer, and paste this:
+
+> Download https://github.com/GiahNguyen/weal and run it on my computer. Check that Node.js 22.13 or later is installed, and help me install it if not. Then run npm start in the project folder and open http://localhost:8787 in my browser. Explain each step simply and tell me how to start it again tomorrow.
+
+**By hand:** install [Node.js](https://nodejs.org) 22.13 or later, then run:
 
 ```bash
 git clone https://github.com/GiahNguyen/weal.git
@@ -18,8 +36,7 @@ cd weal
 npm start
 ```
 
-- **http://localhost:8787/?demo** opens a made-up household with six months of data. Nothing you do there is saved.
-- **http://localhost:8787** starts your own budget. A short tour shows you around.
+Then open http://localhost:8787, or http://localhost:8787/?demo for the demo. Opening `index.html` by double-clicking shows a blank page, because browsers don't load an app's separate files that way.
 
 ## What it does
 
@@ -29,7 +46,7 @@ npm start
 - **Dashboard:** where your income went, spending pace, and a 30-day cash forecast.
 - **The year:** net worth, a cash-flow diagram, and a retirement calculator that suggests how to close a gap.
 - **Households:** tag spending by person and see the split.
-- **Your data:** CSV import and export, light and dark themes, and a layout made for phones.
+- **Your data:** full backup and restore, CSV import and export, light and dark themes, and a layout made for phones.
 
 ## How it works
 
@@ -39,7 +56,7 @@ The app is plain JavaScript modules with no framework and no bundler. [Chart.js]
 |---|---|
 | `js/store.js` | The budget: all data, calculations and migrations, saved to `localStorage` |
 | `js/views/` | One file per page |
-| `js/sync.js` | Keeps devices in step |
+| `js/sync.js` | Keeps devices in sync |
 | `js/tour.js`, `js/demo.js` | The guided tour and the demo household |
 | `js/views/signin.js` | The sign-in window |
 | `src/worker.js`, `src/auth.js` | The sync API and accounts |
@@ -105,4 +122,6 @@ Designed and maintained by [Gia Nguyen](https://github.com/GiahNguyen), with hel
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Use it, change it, share it or build on it, as long as you keep the copyright notice.
+
+If you make something with Weal, I'd love a visible credit too: "Based on [Weal](https://github.com/GiahNguyen/weal) by Gia Nguyen".

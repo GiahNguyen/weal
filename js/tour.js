@@ -26,8 +26,8 @@ const STOPS = [
     text: "Your month at a glance: where your income went, and whether you're spending faster than planned." },
   { route: "settings", tab: "general", target: '[data-tour="sync"]', title: "Take it with you",
     text: () => isDemo
-      ? "In your own budget, signing in here keeps your phone and laptop in step. Sync is off in this demo."
-      : "Sign in here and on your phone to keep both in step. Without it, your budget stays in this browser." },
+      ? "In your own budget, signing in here keeps your phone and laptop in sync. Sync is off in this demo."
+      : "Sign in here and on your phone to keep both in sync. Without it, your budget stays in this browser." },
 ];
 
 let navigate = null; // (route, tab) => void, set by app.js

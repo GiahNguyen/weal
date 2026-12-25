@@ -1,7 +1,7 @@
 import { store } from "./store.js";
 import { isDemo } from "./demo.js";
 
-// Keeps one budget in step across devices. You sign in (js/views/signin.js),
+// Keeps one budget in sync across devices. You sign in (js/views/signin.js),
 // which leaves a session cookie scripts can't read; this file
 // only remembers which account this device syncs with, and which version of
 // the budget it last saw. The whole budget is sent on each change. If another
