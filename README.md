@@ -4,6 +4,8 @@
 
 **Budgeting made easy.** Weal is a free, open-source budget tracker with no ads, no subscription and no bank login. Plan the month, log what you spend, and see what's left. It runs in the browser on your phone or laptop, keeps your budget on your device, and syncs only if you sign in.
 
+Looking for a **free alternative to YNAB**? Weal covers the basics without the subscription. You type in what you spend or import a CSV, because it doesn't connect to your bank.
+
 <img src="docs/demo.webp" alt="A 30-second look at Weal" width="100%">
 
 ## Start using it
@@ -117,6 +119,8 @@ The browser tests drive the real app. The sync tests run the real Worker with an
 ## Credits
 
 Designed and maintained by [Gia Nguyen](https://github.com/GiahNguyen), with help from AI coding tools.
+
+Weal is an independent project and isn't affiliated with YNAB.
 
 ## License
 
