@@ -1,58 +1,61 @@
+import { getAccount, googleReady, handleAuth } from "./auth.js";
+
+const MAX_BUDGET_CHARS = 1_500_000; // D1 rows are capped at 2 MB
+
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
-function isValidToken(token) {
-  return typeof token === "string" && /^[a-f0-9]{64}$/.test(token);
+async function loadBudget(env, account) {
+  const row = await env.DB.prepare("SELECT data, updated_at FROM households WHERE id = ?").bind(account.id).first();
+  return row ? { data: JSON.parse(row.data), updatedAt: row.updated_at } : { data: null, updatedAt: 0 };
 }
 
-async function handleGet(request, env) {
-  const token = request.headers.get("X-Household-Token");
-  if (!isValidToken(token)) return json({ error: "missing or invalid token" }, 401);
-  const row = await env.DB.prepare("SELECT data, updated_at FROM households WHERE id = ?").bind(token).first();
-  if (!row) return json({ data: null, updatedAt: 0 });
-  return json({ data: JSON.parse(row.data), updatedAt: row.updated_at });
-}
-
-async function handlePut(request, env) {
-  const token = request.headers.get("X-Household-Token");
-  if (!isValidToken(token)) return json({ error: "missing or invalid token" }, 401);
-
+async function saveBudget(request, env, account) {
   let body;
   try {
     body = await request.json();
   } catch {
     return json({ error: "invalid JSON body" }, 400);
   }
-  if (!body || typeof body !== "object" || !body.data) return json({ error: "missing data" }, 400);
+  if (!body?.data || typeof body.data !== "object") return json({ error: "missing data" }, 400);
+  const data = JSON.stringify(body.data);
+  if (data.length > MAX_BUDGET_CHARS) return json({ error: "budget is too large to sync" }, 413);
 
-  const existing = await env.DB.prepare("SELECT updated_at, data FROM households WHERE id = ?").bind(token).first();
+  // `expectedUpdatedAt` is the version this device last saw. If another device
+  // has saved since, nothing is written and the person picks which to keep.
+  // The check is part of the write itself, so two devices saving at the same
+  // moment can't both pass it.
   const expected = Number(body.expectedUpdatedAt) || 0;
-
-  if (existing && existing.updated_at !== expected && !body.force) {
-    return json({ conflict: true, data: JSON.parse(existing.data), updatedAt: existing.updated_at }, 409);
-  }
-
   const now = Date.now();
-  const dataStr = JSON.stringify(body.data);
-  await env.DB.prepare(
-    "INSERT INTO households (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
-  ).bind(token, dataStr, now).run();
-
+  const saved = await env.DB.prepare(
+    `INSERT INTO households (id, data, updated_at) VALUES (?1, ?2, ?3)
+     ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+     WHERE households.updated_at = ?4 OR ?5
+     RETURNING updated_at`
+  ).bind(account.id, data, now, expected, body.force ? 1 : 0).first();
+  if (!saved) return json({ conflict: true, ...await loadBudget(env, account) }, 409);
   return json({ ok: true, updatedAt: now });
+}
+
+async function handleApi(request, env, url) {
+  const account = googleReady(env) ? await getAccount(request, env) : null;
+  if (url.pathname === "/api/me" && request.method === "GET") return json({ available: googleReady(env), email: account?.email ?? null });
+  if (url.pathname !== "/api/sync") return json({ error: "not found" }, 404);
+  if (!account) return json({ error: "not signed in" }, 401);
+  if (request.method === "GET") return json({ email: account.email, ...await loadBudget(env, account) });
+  if (request.method === "PUT") return saveBudget(request, env, account);
+  return json({ error: "method not allowed" }, 405);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/sync") {
-      if (request.method === "GET") return handleGet(request, env);
-      if (request.method === "PUT") return handlePut(request, env);
-      return json({ error: "method not allowed" }, 405);
-    }
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
+    if (url.pathname.startsWith("/auth/")) return handleAuth(request, env, url);
     // The deploy version must never be cached, or open copies of the app
     // can't tell a new deploy has gone out (see js/updater.js).
     if (url.pathname === "/version.json") {
