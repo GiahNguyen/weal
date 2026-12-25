@@ -1,9 +1,20 @@
 {
+  "name": "weal",
+  "private": true,
+  "description": "A budget app for you and your household.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
+    "start": "node serve.js",
+    "test": "node scripts/test.cjs",
     "build": "node scripts/build.cjs",
-    "deploy": "node scripts/build.cjs && npx wrangler deploy"
+    "deploy": "node scripts/build.cjs && wrangler deploy",
+    "db:setup": "wrangler d1 execute DB --remote --file schema.sql"
   },
   "devDependencies": {
-    "playwright": "^1.63.0"
+    "playwright": "^1.63.0",
+    "wrangler": "^4.45.0"
   }
 }
