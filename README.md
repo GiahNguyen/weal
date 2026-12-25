@@ -1,10 +1,10 @@
-![Weal: budgeting made easy](docs/banner.png)
+<img src="docs/banner.png" alt="Weal: budgeting made easy" width="100%">
 
 # Weal
 
 **Budgeting made easy.** Weal is a free, open-source budget tracker with no ads, no subscription and no bank login. Plan the month, log what you spend, and see what's left. It runs in the browser on your phone or laptop, keeps your budget on your device, and syncs only if you sign in.
 
-[![A 30-second look at Weal](docs/demo.gif)](docs/demo.mp4)
+<a href="docs/demo.mp4"><img src="docs/demo.webp" alt="A 30-second look at Weal" width="100%"></a>
 
 ## Start using it
 
