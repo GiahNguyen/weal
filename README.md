@@ -116,7 +116,7 @@ The browser tests drive the real app. The sync tests run the real Worker with an
 
 ## Credits
 
-Designed and maintained by [Gia Nguyen](https://github.com/GiahNguyen), with help from AI coding tools. The demo's music was made with [ElevenLabs](https://elevenlabs.io) and isn't covered by the license below.
+Designed and maintained by [Gia Nguyen](https://github.com/GiahNguyen), with help from AI coding tools.
 
 ## License
 
