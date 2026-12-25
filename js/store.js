@@ -1,4 +1,5 @@
 import { uid, monthKey, addMonths, dateToISO } from "./utils.js";
+import { isDemo, storage, demoData } from "./demo.js";
 
 const PAYCHECKS_PER_MONTH = { weekly: 4, biweekly: 2, semimonthly: 2, monthly: 1 };
 // The payday after `d` for a pay cadence. "Twice a month" means the 15th
@@ -34,15 +35,13 @@ function defaultData() {
     ["Donation", "want"],
   ];
   const billCats = [
-    ["Utility", "need"], ["Rent", "need"], ["Insurance", "need"],
-    ["Music", "want"], ["Streaming", "want"], ["Cloud Storage", "want"],
-    ["Gym", "want"],
+    ["Rent", "need"], ["Utility", "need"], ["Insurance", "need"],
+    ["Internet", "need"], ["Subscriptions", "want"], ["Gym", "want"],
   ];
-  const debtCats = ["Credit Card 1", "Credit Card 2", "Credit Card 3", "Loan 1", "Loan 2", "Loan 3", "Loan 4"];
-  const savingCats = ["HYSA", "Brokerage", "Roth IRA", "Travel Fund"];
+  const debtCats = ["Credit Card", "Student Loan"];
+  const savingCats = ["Emergency Fund", "Brokerage", "Roth IRA", "Travel Fund"];
   const incomeCats = [
-    "Paycheck 1", "Paycheck 2", "Paycheck 3", "Paycheck 4", "Commission",
-    "Business", "Side hustle", "Interest", "Scholarship", "Other Income 2",
+    "Paycheck", "Side Hustle", "Business", "Interest", "Other Income",
   ];
 
   const categories = [
@@ -56,31 +55,19 @@ function defaultData() {
   const byName = (name) => categories.find((c) => c.name === name);
 
   const accounts = [
-    { id: uid(), name: "General", type: "bank", opening: 0 },
-    { id: uid(), name: "Gift Card", type: "bank", opening: 0 },
-    { id: uid(), name: "Cash Envelopes", type: "cash", opening: 0 },
+    { id: uid(), name: "Checking", type: "bank", opening: 0 },
     { id: uid(), name: "Cash Wallet", type: "cash", opening: 0 },
     ...debtCats.map((name) => ({ id: uid(), name, type: "debt", opening: 0, categoryId: byName(name).id })),
     ...savingCats.map((name) => ({
       id: uid(), name, type: "saving", opening: 0, categoryId: byName(name).id,
       // Only market-invested accounts should feed the retirement calculator's
-      // growth-rate assumption — a HYSA or a cash travel fund don't earn
+      // growth-rate assumption — an emergency fund or a cash travel fund don't earn
       // anything like S&P returns, so they default to excluded.
       investment: name === "Brokerage" || name === "Roth IRA",
     })),
   ];
 
   const people = ["Me", "Combined"];
-
-  const recurring = [
-    { id: uid(), name: "Streaming", amount: 15.0, category: byName("Streaming").id, frequency: "monthly", day: 8, account: "General", person: "Me", subscription: true, description: "" },
-    { id: uid(), name: "Travel", amount: 100.0, category: byName("Travel").id, frequency: "monthly", day: 20, account: "General", person: "Me", subscription: false, description: "" },
-    { id: uid(), name: "Music", amount: 10.0, category: byName("Music").id, frequency: "monthly", day: 12, account: "General", person: "Me", subscription: true, description: "" },
-    { id: uid(), name: "Cloud Storage", amount: 3.0, category: byName("Cloud Storage").id, frequency: "monthly", day: 12, account: "General", person: "Me", subscription: true, description: "" },
-    { id: uid(), name: "Gym", amount: 30.0, category: byName("Gym").id, frequency: "yearly", day: 15, month: 1, account: "General", person: "Me", subscription: false, description: "" },
-    { id: uid(), name: "Rent", amount: 1200.0, category: byName("Rent").id, frequency: "monthly", day: 1, account: "General", person: "Me", subscription: false, description: "" },
-    { id: uid(), name: "Insurance", amount: 25.0, category: byName("Insurance").id, frequency: "monthly", day: 5, account: "General", person: "Me", subscription: false, description: "" },
-  ];
 
   return {
     version: 1,
@@ -90,7 +77,7 @@ function defaultData() {
     people,
     personAvatars: {},
     manualAssets: [],
-    recurring,
+    recurring: [],
     transactions: [],
     budgets: {},
     savingsGoals: [],
@@ -178,8 +165,8 @@ class Store {
 
   load() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return defaultData();
+      const raw = storage.getItem(STORAGE_KEY);
+      if (!raw) return isDemo ? demoData(defaultData()) : defaultData();
       return mergeAndMigrate(JSON.parse(raw));
     } catch {
       return defaultData();
@@ -187,7 +174,7 @@ class Store {
   }
 
   save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    storage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     this.notify();
     this.saveListeners.forEach((fn) => fn());
   }
@@ -197,7 +184,7 @@ class Store {
   // isn't a change the user just made and shouldn't be confirmed as one.
   replaceAll(newData) {
     this.data = mergeAndMigrate(newData);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    storage.setItem(STORAGE_KEY, JSON.stringify(this.data));
     this.notify();
   }
 

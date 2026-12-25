@@ -92,7 +92,7 @@ export function render(container, ctx) {
       },
     }, "Add");
 
-    return el("div", { class: "section-block", style: "margin-top:16px" }, [
+    return el("div", { class: "section-block", style: "margin-top:16px", "data-tour": `budget-${key}` }, [
       el("div", { class: "section-block-header" }, [
         el("div", { class: "section-block-header-left" }, [icon(iconName, { size: 16 }), label]),
         el("span", { class: "muted" }, [
@@ -250,7 +250,7 @@ function mobileSwitcher(mKey, symbol, nws) {
     if (i !== switcherIndex) { switcherIndex = i; setActive(i); }
   });
 
-  return el("div", { class: "budget-switcher" }, [el("div", { class: "switcher-pills" }, pills), track]);
+  return el("div", { class: "budget-switcher", "data-tour": "buffer" }, [el("div", { class: "switcher-pills" }, pills), track]);
 }
 
 function panel(title, children) {
@@ -261,7 +261,7 @@ function panel(title, children) {
 // Bills, projected − actual). Matches the totals on those section headers.
 function bufferCard(mKey, symbol) {
   const l = store.leftToSpend(mKey);
-  return el("div", { class: "card desktop-only", style: "margin-bottom:16px" }, [
+  return el("div", { class: "card desktop-only", style: "margin-bottom:16px", "data-tour": "buffer" }, [
     el("h3", {}, "Buffer"),
     el("div", { class: "hero-banner", style: "margin:0 0 16px" },
       l.left >= 0

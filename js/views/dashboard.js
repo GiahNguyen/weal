@@ -2,6 +2,8 @@ import { store } from "../store.js";
 import { el, formatCurrency, formatDate, monthLabel, amountDisplay, icon, todayISO, toCSV, downloadFile, monthKey } from "../utils.js";
 import { renderDonut, renderPace, renderCategoryBar, renderForecast } from "../charts.js";
 import { openTransactionModal } from "./transactionForm.js";
+import { tourPending, tourCard } from "../tour.js";
+import { isDemo } from "../demo.js";
 
 export function render(container, ctx) {
   const { mKey } = ctx;
@@ -46,8 +48,12 @@ export function render(container, ctx) {
 
   const recentTx = store.transactionsForMonth(mKey).filter((t) => t.date <= today).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
 
+  // Only people who haven't logged anything themselves yet get offered the tour.
+  const isNew = isDemo || !store.data.transactions.some((t) => !t.recurringId);
+
   container.appendChild(
     el("div", {}, [
+      isNew && tourPending() ? tourCard() : null,
       el("div", { class: "toolbar" }, [
         el("div", {}, [el("h2", { style: "margin:0" }, `Overview — ${monthLabel(mKey)}`)]),
         el("div", { class: "toolbar-left" }, [
@@ -62,7 +68,7 @@ export function render(container, ctx) {
         statTile("Net", totals.net, symbol, "Scale", totals.net >= 0 ? "good" : "bad"),
         statTile("Savings + Debt", totals.debt + totals.saving, symbol, "PiggyBank", "violet"),
       ]),
-      el("div", { class: "grid grid-2", style: "margin-top:16px" }, [
+      el("div", { class: "grid grid-2", style: "margin-top:16px", "data-tour": "charts" }, [
         chartCard("PieChart", "Where your income went", allocation.length, "dash-chart donut", "dash-alloc", "Add income or spending to see this."),
         chartCard("Activity", "Spending pace", running > 0 || projectedSpend > 0, "dash-chart donut", "dash-pace", "No spending yet this month."),
       ]),

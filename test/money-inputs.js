@@ -61,18 +61,18 @@ fs.mkdirSync(OUT, { recursive: true });
   // --- Accounts: opening balance + manual asset value ---
   await page.click('.nav-link[data-route="accounts"]');
   await page.waitForTimeout(400);
-  const hysaRow = page.locator(".section-row", { has: page.getByText("HYSA", { exact: true }) });
+  const hysaRow = page.locator(".section-row", { has: page.getByText("Emergency Fund", { exact: true }) });
   const openingInput = hysaRow.locator('input[type="text"]').first();
   await openingInput.click();
   await openingInput.fill("");
   await openingInput.type("15000.5", { delay: 10 });
   const openingFormatted = await openingInput.inputValue();
-  console.log("HYSA OPENING BALANCE LIVE FORMAT:", openingFormatted);
+  console.log("Emergency Fund OPENING BALANCE LIVE FORMAT:", openingFormatted);
   if (openingFormatted !== "15,000.5") throw new Error("Expected '15,000.5', got " + openingFormatted);
   await openingInput.dispatchEvent("change");
   await page.waitForTimeout(300);
   const hysaBalanceText = await hysaRow.locator(".section-row-amount").textContent();
-  console.log("HYSA DISPLAYED BALANCE AFTER CHANGE:", hysaBalanceText);
+  console.log("Emergency Fund DISPLAYED BALANCE AFTER CHANGE:", hysaBalanceText);
   if (!hysaBalanceText.includes("15,000.5")) throw new Error("Opening balance change did not apply correctly: " + hysaBalanceText);
 
   await page.screenshot({ path: path.join(OUT, "60-accounts-comma.png"), fullPage: true });

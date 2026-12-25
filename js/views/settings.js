@@ -3,6 +3,8 @@ import { el, uid, downloadFile, formatDate, monthKey, monthLabel, addMonths, ico
 import * as sync from "../sync.js";
 import * as reports from "./reports.js";
 import * as notes from "./notes.js";
+import { isDemo, storage } from "../demo.js";
+import { startTour } from "../tour.js";
 
 const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: "Debt", saving: "Savings" };
 
@@ -11,6 +13,8 @@ const GROUP_LABEL = { income: "Income", expense: "Expense", bill: "Bill", debt: 
 // a bug note would otherwise silently bounce you back to General.
 let activeTab = "general";
 let reportsMKey = monthKey(new Date());
+
+export function showTab(key) { activeTab = key; }
 
 const TABS = [
   { key: "general", label: "General", icon: "SlidersHorizontal" },
@@ -171,6 +175,13 @@ function renderGeneralTab(wrap, container) {
     ])
   );
 
+  wrap.appendChild(
+    el("div", { class: "card", style: "margin-top:16px" }, [
+      el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Compass", { size: 15 }), "Tour"]),
+      el("p", { class: "hint", style: "margin-bottom:10px" }, "A one-minute walkthrough of each page."),
+      el("button", { class: "btn", onclick: () => startTour() }, "Show me around"),
+    ])
+  );
   wrap.appendChild(payrollCard());
   wrap.appendChild(householdCard(container));
 
@@ -219,14 +230,14 @@ function renderGeneralTab(wrap, container) {
       el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("Database", { size: 15 }), "Data"]),
       el("p", { class: "hint" }, sync.isEnabled()
         ? "Your data syncs to your other devices (see Sync above). A local copy is also always kept in this browser."
-        : "Everything is stored locally in this browser only — nothing leaves your device unless you enable Sync above."),
+        : "Everything is stored locally in this browser only — nothing leaves your device unless you sign in to Sync above."),
       el("div", { style: "display:flex;gap:8px;margin-top:8px" }, [
         el("button", {
           class: "btn", onclick: () => downloadFile("weal-backup.json", JSON.stringify(store.data, null, 2), "application/json"),
         }, "Export full backup (JSON)"),
         el("button", {
           class: "btn btn-danger", onclick: () => {
-            if (confirm("This clears all data in this browser. Continue?")) { localStorage.clear(); location.reload(); }
+            if (confirm(isDemo ? "Start the demo over?" : "This clears all data in this browser. Continue?")) { storage.clear(); location.reload(); }
           },
         }, "Reset all data"),
       ]),
@@ -236,68 +247,46 @@ function renderGeneralTab(wrap, container) {
   container.appendChild(wrap);
 }
 
+let stopSyncStatus = null;
+
 function syncCard() {
   const body = el("div", {});
+  const button = (label, onclick, cls = "") => el("button", { class: `btn ${cls}`, onclick }, label);
 
   function draw() {
     body.innerHTML = "";
     const s = sync.getStatus();
     if (!s.enabled) {
-      const passInput = el("input", { type: "password", placeholder: "Choose a passcode (8+ characters)", style: "max-width:280px" });
-      const toggleBtn = el("button", {
-        type: "button", class: "btn btn-sm", title: "Show/hide passcode",
-        onclick: () => {
-          const showing = passInput.type === "text";
-          passInput.type = showing ? "password" : "text";
-          toggleBtn.innerHTML = "";
-          toggleBtn.appendChild(icon(showing ? "Eye" : "EyeOff", { size: 14 }));
-        },
-      }, [icon("Eye", { size: 14 })]);
-      const msg = el("p", { class: "hint" });
-      body.append(
-        el("p", { class: "hint" }, "Sync your budget across your phone, laptop, etc. Enter the same passcode on another device to connect it to this one."),
-        el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px" }, [
-          passInput,
-          toggleBtn,
-          el("button", {
-            class: "btn btn-primary", onclick: async () => {
-              try {
-                const ok = await sync.connect(passInput.value);
-                if (ok) draw();
-              } catch (err) {
-                msg.textContent = err.message;
-              }
-            },
-          }, "Enable Sync"),
-        ]),
-        msg
-      );
-    } else {
-      body.append(
-        el("div", { style: "display:flex;gap:24px;flex-wrap:wrap;align-items:baseline" }, [
-          el("div", {}, [el("span", { class: "pill pill-need" }, "Sync on"), ]),
-          el("span", { class: "muted" }, s.lastSyncedAt ? `Last synced ${formatDate(new Date(s.lastSyncedAt).toISOString())} at ${new Date(s.lastSyncedAt).toLocaleTimeString()}` : "Not synced yet"),
-          s.dirty ? el("span", { class: "pill pill-want" }, "Unsynced changes") : null,
-        ]),
-        el("p", { class: "hint" }, "To connect another device, open this site there and enter the same passcode in its Settings."),
-        el("div", { style: "display:flex;gap:8px;margin-top:10px" }, [
-          el("button", { class: "btn", onclick: async () => { await sync.pullNow(); draw(); } }, "Sync now"),
-          el("button", {
-            class: "btn btn-danger", onclick: () => {
-              if (confirm("Disconnect sync on this device? Your data stays saved on the server and on this device — you just won't sync anymore.")) {
-                sync.disconnect();
-                draw();
-              }
-            },
-          }, "Disconnect this device"),
-        ])
-      );
+      const row = el("div", { style: "margin-top:10px" }, [button("Continue with Google", sync.signIn, "btn-primary")]);
+      body.append(el("p", { class: "hint" }, "Sign in to keep this budget on your phone, laptop and anywhere else you sign in. Without it, your budget stays in this browser."), row);
+      const unavailable = (text) => row.replaceChildren(el("p", { class: "hint" }, text));
+      if (isDemo) unavailable("Sync is off in the demo.");
+      else sync.isAvailable().then((ok) => { if (!ok) unavailable("Sign-in isn't set up on this server yet. The README explains how."); });
+      return;
     }
+    body.append(
+      el("div", { style: "display:flex;gap:14px;flex-wrap:wrap;align-items:center" }, [
+        el("span", { class: `pill ${s.signedOut ? "pill-want" : "pill-need"}` }, s.signedOut ? "Signed out" : "Sync on"),
+        el("strong", {}, s.email),
+        el("span", { class: "muted" }, s.lastSyncedAt ? `Last synced ${new Date(s.lastSyncedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}` : "Not synced yet"),
+        s.dirty ? el("span", { class: "pill pill-want" }, "Unsynced changes") : null,
+      ]),
+      el("p", { class: "hint" }, s.signedOut
+        ? "Your sign-in expired. Your changes are safe on this device and will sync when you sign back in."
+        : "To add another device, open Weal there and sign in with the same Google account."),
+      el("div", { style: "display:flex;gap:8px;margin-top:10px" }, [
+        s.signedOut ? button("Sign in again", sync.signIn, "btn-primary") : button("Sync now", () => sync.pullNow()),
+        button("Sign out", () => {
+          if (confirm(`Sign out on this device? Your budget stays here${s.dirty ? ", but the changes you haven't synced won't reach your other devices" : ""}.`)) sync.disconnect();
+        }, "btn-danger"),
+      ])
+    );
   }
-  sync.onStatus(() => draw());
+  stopSyncStatus?.(); // only the card on screen should listen
+  stopSyncStatus = sync.onStatus(draw);
   draw();
 
-  return el("div", { class: "card" }, [el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("RefreshCw", { size: 15 }), "Sync Across Devices"]), body]);
+  return el("div", { class: "card", "data-tour": "sync" }, [el("h3", { style: "display:flex;align-items:center;gap:8px" }, [icon("RefreshCw", { size: 15 }), "Sync Across Devices"]), body]);
 }
 
 function pctInput(label, key) {

@@ -17,5 +17,6 @@ export function makeTabbed(tabs) {
     container.appendChild(host);
     tabs.find((t) => t.key === active).mod.render(host, ctx);
   }
-  return { render };
+  // Lets the guided tour open a specific sub-tab.
+  return { render, showTab: (key) => { active = key; } };
 }

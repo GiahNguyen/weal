@@ -47,7 +47,7 @@ export function render(container, ctx) {
               ]),
               el("div", { class: `section-row-amount ${bal < 0 ? "amount-out" : "amount-in"}` }, formatCurrency(bal, symbol)),
               el("div", { style: "display:flex;gap:6px;margin-left:12px" }, [
-                reconcilable ? el("button", { class: "btn btn-sm", onclick: () => openReconcileModal(a) }, "Reconcile") : null,
+                reconcilable ? el("button", { class: "btn btn-sm", "data-tour": "reconcile", onclick: () => openReconcileModal(a) }, "Reconcile") : null,
                 el("button", {
                   class: "btn btn-sm btn-danger", onclick: () => {
                     const msg = reconcilable

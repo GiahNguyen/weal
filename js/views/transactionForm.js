@@ -170,6 +170,7 @@ export function openTransactionModal(existing = null, defaultMonth = null) {
     else if (billMode === "repeat" && billChecked) store.addRecurringBillFrom(payload);
     else store.addTransaction(payload);
     backdrop.remove();
+    if (!existing) window.dispatchEvent(new Event("weal:transaction-added"));
   });
 
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) backdrop.remove(); });

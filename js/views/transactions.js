@@ -117,7 +117,7 @@ export function render(container, ctx) {
         return {
           date, amount,
           category: cat ? cat.id : cats[0].id,
-          account: r.Account || r.account || "General",
+          account: r.Account || r.account || store.defaultCashAccount(),
           person: r.Person || r.person || store.data.people[0],
           description: r.Description || r.description || "",
           paid: (r.Paid || r.paid || "true").toLowerCase() !== "false",

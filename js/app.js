@@ -14,6 +14,8 @@ import * as couples from "./views/couples.js";
 import * as settings from "./views/settings.js";
 import { openTransactionModal } from "./views/transactionForm.js";
 import { startUpdateChecks } from "./updater.js";
+import { initTour } from "./tour.js";
+import { isDemo } from "./demo.js";
 
 const transactionsTabs = makeTabbed([
   { key: "list", label: "Transactions", icon: "ArrowLeftRight", mod: transactions },
@@ -179,11 +181,22 @@ function buildShell() {
 
   const viewRoot = el("div", { class: "view", id: "view-root" });
   const main = el("div", { class: "main" }, [topbar, viewRoot]);
-  return el("div", { class: "app" }, [sidebar, main, buildMobileNav()]);
+  return el("div", {}, [
+    isDemo ? demoBar() : null,
+    el("div", { class: "app" }, [sidebar, main, buildMobileNav()]),
+  ]);
+}
+
+function demoBar() {
+  return el("div", { class: "demo-bar" }, [
+    el("span", {}, "Demo with made-up data. Nothing you do here is saved."),
+    el("a", { href: location.pathname }, "Start your own budget"),
+  ]);
 }
 
 function badgeLabel(s) {
   if (!s.enabled) return "🔄 Sync off";
+  if (s.signedOut) return "⚠️ Sign in to sync";
   return s.dirty ? "🔄 Syncing…" : "✅ Synced";
 }
 
@@ -234,6 +247,15 @@ function rerender() {
   VIEWS[state.route].mod.render(viewRoot, { mKey: state.mKey });
 }
 
+initTour({
+  currentRoute: () => state.route,
+  navigate: (route, tab) => {
+    if (tab) VIEWS[route].mod.showTab(tab);
+    state.route = route;
+    rerender();
+  },
+});
+
 store.subscribe(() => {
   const viewRoot = document.getElementById("view-root");
   if (!viewRoot) return;
@@ -243,11 +265,25 @@ store.subscribe(() => {
   VIEWS[state.route].mod.render(viewRoot, { mKey: state.mKey });
 });
 
+const SIGNIN_MESSAGE = {
+  failed: "Google sign-in didn't finish. Please try again.",
+  notallowed: "That Google account isn't allowed to use this copy of Weal.",
+  unavailable: "Sign-in isn't set up on this server yet.",
+};
+
+// Google sends people back to /?signin=<result>.
+async function finishSignIn(result) {
+  history.replaceState(null, "", location.pathname);
+  if (result === "ok") {
+    try { await sync.connect(); } catch { alert("Signed in, but couldn't reach your synced budget. Please try again from Settings."); }
+  } else if (SIGNIN_MESSAGE[result]) alert(SIGNIN_MESSAGE[result]);
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
-  if (sync.isEnabled()) {
-    try { await sync.pullNow(); } catch { /* offline — fall back to local data */ }
-  }
+  const signin = new URLSearchParams(location.search).get("signin");
   rerender();
+  if (signin) await finishSignIn(signin);
+  else await sync.pullNow();
 });
 
 // Mobile Safari (and others) can restore a page from bfcache — an in-memory
