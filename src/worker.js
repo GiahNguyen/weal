@@ -1,4 +1,4 @@
-import { getAccount, googleReady, handleAuth } from "./auth.js";
+import { getAccount, getAuth, handleAuth, signInMethods } from "./auth.js";
 
 const MAX_BUDGET_CHARS = 1_500_000; // D1 rows are capped at 2 MB
 
@@ -41,21 +41,34 @@ async function saveBudget(request, env, account) {
   return json({ ok: true, updatedAt: now });
 }
 
-async function handleApi(request, env, url) {
-  const account = googleReady(env) ? await getAccount(request, env) : null;
-  if (url.pathname === "/api/me" && request.method === "GET") return json({ available: googleReady(env), email: account?.email ?? null });
+async function handleApi(request, env, url, ctx) {
+  const methods = signInMethods(env);
+  const canSignIn = methods.google || methods.github || methods.password;
+  if (url.pathname === "/api/me" && !canSignIn) return json({ methods, email: null });
+  if (!canSignIn) return json({ error: "sign-in isn't set up" }, 404);
+
+  const auth = getAuth(env, url.origin);
+  if (url.pathname.startsWith("/api/auth/")) return handleAuth(auth, request, ctx);
+
+  const { account, cookies } = await getAccount(auth, request, env);
+  const res = await route(request, env, url, account, methods);
+  cookies.forEach((c) => res.headers.append("Set-Cookie", c)); // keeps an active session alive
+  return res;
+}
+
+function route(request, env, url, account, methods) {
+  if (url.pathname === "/api/me" && request.method === "GET") return json({ methods, email: account?.email ?? null });
   if (url.pathname !== "/api/sync") return json({ error: "not found" }, 404);
   if (!account) return json({ error: "not signed in" }, 401);
-  if (request.method === "GET") return json({ email: account.email, ...await loadBudget(env, account) });
+  if (request.method === "GET") return loadBudget(env, account).then((budget) => json({ email: account.email, ...budget }));
   if (request.method === "PUT") return saveBudget(request, env, account);
   return json({ error: "method not allowed" }, 405);
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
-    if (url.pathname.startsWith("/auth/")) return handleAuth(request, env, url);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url, ctx);
     // The deploy version must never be cached, or open copies of the app
     // can't tell a new deploy has gone out (see js/updater.js).
     if (url.pathname === "/version.json") {

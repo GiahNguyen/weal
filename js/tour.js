@@ -27,7 +27,7 @@ const STOPS = [
   { route: "settings", tab: "general", target: '[data-tour="sync"]', title: "Take it with you",
     text: () => isDemo
       ? "In your own budget, signing in here keeps your phone and laptop in step. Sync is off in this demo."
-      : "Sign in with Google here and on your phone to keep both in step. Without it, your budget stays in this browser." },
+      : "Sign in here and on your phone to keep both in step. Without it, your budget stays in this browser." },
 ];
 
 let navigate = null; // (route, tab) => void, set by app.js

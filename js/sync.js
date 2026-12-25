@@ -1,8 +1,8 @@
 import { store } from "./store.js";
 import { isDemo } from "./demo.js";
 
-// Keeps one budget in step across devices. You sign in with Google
-// (src/auth.js), which leaves a session cookie scripts can't read; this file
+// Keeps one budget in step across devices. You sign in (js/views/signin.js),
+// which leaves a session cookie scripts can't read; this file
 // only remembers which account this device syncs with, and which version of
 // the budget it last saw. The whole budget is sent on each change. If another
 // device saved in between, the server says so and the person picks a version.
@@ -40,16 +40,6 @@ export function getStatus() {
 export function onStatus(fn) { statusListeners.push(fn); return () => (statusListeners = statusListeners.filter((f) => f !== fn)); }
 export function onSyncConflict(fn) { onConflict = fn; }
 
-// Whether this server has sign-in set up. False for the plain local dev server.
-export async function isAvailable() {
-  try {
-    const res = await fetch("/api/me");
-    return res.ok && (await res.json()).available;
-  } catch {
-    return false;
-  }
-}
-
 async function request(options) {
   const res = await fetch(API, options);
   if (res.status === 401) { signedOut = true; notifyStatus(); }
@@ -74,9 +64,7 @@ function replaceLocal({ data, updatedAt }) {
 // Anything here worth asking about before it's replaced?
 const hasOwnData = () => store.data.transactions.length > 0 || Object.keys(store.data.budgets).length > 0 || store.data.savingsGoals.length > 0;
 
-export function signIn() { location.href = "/auth/google"; }
-
-// Called once Google has sent the person back.
+// Called once someone has signed in.
 export async function connect() {
   const remote = await pull();
   const returning = getAccount() === remote.email;
@@ -101,7 +89,7 @@ export async function connect() {
   return true;
 }
 
-const endSession = () => fetch("/auth/logout", { method: "POST" });
+const endSession = () => fetch("/api/auth/sign-out", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
 
 export async function disconnect() {
   await endSession();

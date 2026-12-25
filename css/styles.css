@@ -590,3 +590,20 @@ input[type="date"] { max-width: 200px; }
   background: color-mix(in srgb, var(--blue) 14%, var(--card)); border-bottom: 1px solid var(--border);
 }
 .demo-bar a { color: var(--blue); font-weight: 600; }
+
+/* ---- sign-in window (js/views/signin.js) ---- */
+.signin { max-width: 380px; }
+.signin-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.signin-head h2 { margin: 0; font-size: 18px; }
+.signin-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; margin: -6px; display: flex; }
+.signin-status { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.45; background: color-mix(in srgb, var(--blue) 10%, transparent); }
+.signin-status:empty { display: none; }
+.signin-social, .signin-submit { width: 100%; justify-content: center; padding: 11px 14px; font-size: 14px; }
+.signin-social { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.signin-or { display: flex; align-items: center; gap: 12px; margin: 14px 0; color: var(--text-muted); font-size: 12.5px; }
+.signin-or::before, .signin-or::after { content: ""; flex: 1; height: 1px; background: var(--grid); }
+.signin .field { margin-bottom: 12px; }
+.signin .field input { width: 100%; }
+.signin-links { display: flex; justify-content: space-between; margin-top: 14px; }
+.signin-link { background: none; border: none; padding: 4px 0; color: var(--blue); font: inherit; font-size: 13.5px; cursor: pointer; }
+.signin-link:hover { text-decoration: underline; }

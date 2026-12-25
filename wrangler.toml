@@ -1,6 +1,7 @@
 name = "weal"
 compatibility_date = "2026-09-01"
 main = "src/worker.js"
+compatibility_flags = ["nodejs_compat"] # native password hashing
 
 [assets]
 directory = "./dist"

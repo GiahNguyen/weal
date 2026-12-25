@@ -1,5 +1,5 @@
 // Runs every test: the Worker's in Node, the app's in a real browser.
-// Usage: npm test   (or: npm test -- tour google-sync)
+// Usage: npm test   (or: npm test -- tour sync)
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");

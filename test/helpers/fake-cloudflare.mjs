@@ -1,11 +1,10 @@
-// Runs the real Worker in Node: SQLite in memory stands in for D1, and a
-// locally signed token stands in for Google's. No accounts or network needed.
+// Runs the real Worker in Node. SQLite in memory stands in for D1, and
+// stand-ins answer for Google, GitHub and the email service, so tests need no
+// accounts or network.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { generateKeyPairSync, createSign, createHash } from "node:crypto";
 
 const schema = readFileSync(new URL("../../schema.sql", import.meta.url), "utf8");
-export const CLIENT_ID = "test-client";
 
 export function fakeEnv(extra = {}) {
   const db = new DatabaseSync(":memory:");
@@ -14,39 +13,56 @@ export function fakeEnv(extra = {}) {
     const statement = (args = []) => ({
       bind: (...values) => statement(values),
       first: async () => db.prepare(sql).get(...args) ?? null,
-      run: async () => db.prepare(sql).run(...args),
+      all: async () => {
+        const query = db.prepare(sql);
+        if (query.columns().length) return { results: query.all(...args), meta: { changes: 0 } };
+        const { changes, lastInsertRowid } = query.run(...args);
+        return { results: [], meta: { changes, last_row_id: lastInsertRowid } };
+      },
     });
     return statement();
   };
-  return { db, DB: { prepare, batch: (all) => Promise.all(all.map((s) => s.run())) }, GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_CLIENT_SECRET: "test-secret", ...extra };
+  return {
+    db,
+    DB: { prepare, exec: async (sql) => db.exec(sql), batch: (all) => Promise.all(all.map((s) => s.all())) },
+    BETTER_AUTH_SECRET: "kP3v9XqL7rTz2WmB8sYc4NdH6fJgA1eU",
+    GOOGLE_CLIENT_ID: "google-id", GOOGLE_CLIENT_SECRET: "google-secret",
+    GITHUB_CLIENT_ID: "github-id", GITHUB_CLIENT_SECRET: "github-secret",
+    RESEND_API_KEY: "email-key", EMAIL_FROM: "Weal <hello@weal.test>",
+    ...extra,
+  };
 }
 
-// Replaces fetch() for Google's two endpoints. `google.user` is who signs in;
-// `google.claims` overrides parts of the ID token, for the failure tests.
-export function fakeGoogle() {
-  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const b64 = (v) => Buffer.from(v).toString("base64url");
-  const google = { user: { sub: "1", email: "alex@example.com" }, claims: {}, pending: null, badSignature: false };
+export const context = { waitUntil: (task) => task };
 
-  // Google's side of /auth/google: remember the request, return the callback URL.
-  google.approve = (authUrl) => {
-    const q = new URL(authUrl).searchParams;
-    google.pending = { nonce: q.get("nonce"), challenge: q.get("code_challenge") };
-    return `${q.get("redirect_uri")}?code=test-code&state=${q.get("state")}`;
+// Replaces fetch() for the outside services. `google` and `github` say who is
+// signing in; `emails` collects what was sent.
+export function fakeServices() {
+  const services = {
+    google: { sub: "1", email: "alex@example.com", email_verified: true, name: "Alex" },
+    github: { id: 7, login: "alex", name: "Alex", email: "alex@example.com", verified: true },
+    emails: [],
+    // The provider's sign-in page: approves, and returns the way back.
+    approve: (authUrl) => {
+      const q = new URL(authUrl).searchParams;
+      return `${q.get("redirect_uri")}?code=test-code&state=${q.get("state")}`;
+    },
+    // The link in the last email sent to someone.
+    linkFor: (to) => services.emails.findLast((e) => e.to === to)?.text.match(/https?:\S+/)[0],
   };
-
-  globalThis.fetch = async (url, options) => {
-    if (url === "https://www.googleapis.com/oauth2/v3/certs") return Response.json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256" }] });
-    if (url !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected fetch: ${url}`);
-    const verifier = options.body.get("code_verifier");
-    if (createHash("sha256").update(verifier).digest("base64url") !== google.pending.challenge) return Response.json({ error: "invalid_grant" }, { status: 400 });
-    const claims = {
-      iss: "https://accounts.google.com", aud: CLIENT_ID, exp: Math.floor(Date.now() / 1000) + 3600,
-      nonce: google.pending.nonce, email_verified: true, ...google.user, ...google.claims,
-    };
-    const unsigned = `${b64(JSON.stringify({ alg: "RS256", kid: "k1" }))}.${b64(JSON.stringify(claims))}`;
-    const signature = createSign("RSA-SHA256").update(google.badSignature ? "something else" : unsigned).sign(privateKey, "base64url");
-    return Response.json({ id_token: `${unsigned}.${signature}` });
+  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  globalThis.fetch = async (input, options) => {
+    const url = String(input.url ?? input);
+    if (url === "https://oauth2.googleapis.com/token") {
+      const now = Math.floor(Date.now() / 1000);
+      const claims = { iss: "https://accounts.google.com", aud: "google-id", iat: now, exp: now + 3600, ...services.google };
+      return Response.json({ access_token: "google-token", token_type: "Bearer", expires_in: 3600, id_token: `${b64({ alg: "RS256" })}.${b64(claims)}.x` });
+    }
+    if (url === "https://github.com/login/oauth/access_token") return Response.json({ access_token: "github-token", token_type: "bearer", scope: "read:user,user:email" });
+    if (url === "https://api.github.com/user") return Response.json({ ...services.github, email: null });
+    if (url === "https://api.github.com/user/emails") return Response.json([{ email: services.github.email, primary: true, verified: services.github.verified }]);
+    if (url === "https://api.resend.com/emails") { services.emails.push(JSON.parse(options.body)); return Response.json({ id: "1" }); }
+    throw new Error(`unexpected fetch: ${url}`);
   };
-  return google;
+  return services;
 }

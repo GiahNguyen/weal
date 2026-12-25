@@ -1,6 +1,7 @@
 import { store } from "./store.js";
 import { el, monthKey, monthLabel, addMonths, wireDropdownToggle, icon, wealLogo } from "./utils.js";
 import * as sync from "./sync.js";
+import { finishSignIn } from "./views/signin.js";
 import * as dashboard from "./views/dashboard.js";
 import * as transactions from "./views/transactions.js";
 import * as recurring from "./views/recurring.js";
@@ -265,24 +266,10 @@ store.subscribe(() => {
   VIEWS[state.route].mod.render(viewRoot, { mKey: state.mKey });
 });
 
-const SIGNIN_MESSAGE = {
-  failed: "Google sign-in didn't finish. Please try again.",
-  notallowed: "That Google account isn't allowed to use this copy of Weal.",
-  unavailable: "Sign-in isn't set up on this server yet.",
-};
-
-// Google sends people back to /?signin=<result>.
-async function finishSignIn(result) {
-  history.replaceState(null, "", location.pathname);
-  if (result === "ok") {
-    try { await sync.connect(); } catch { alert("Signed in, but couldn't reach your synced budget. Please try again from Settings."); }
-  } else if (SIGNIN_MESSAGE[result]) alert(SIGNIN_MESSAGE[result]);
-}
-
 window.addEventListener("DOMContentLoaded", async () => {
-  const signin = new URLSearchParams(location.search).get("signin");
+  const params = new URLSearchParams(location.search);
   rerender();
-  if (signin) await finishSignIn(signin);
+  if (params.has("signin")) await finishSignIn(params);
   else await sync.pullNow();
 });
 

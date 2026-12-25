@@ -16,5 +16,8 @@
   "devDependencies": {
     "playwright": "^1.63.0",
     "wrangler": "^4.45.0"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.32"
   }
 }

@@ -1,6 +1,7 @@
 import { store } from "../store.js";
 import { el, uid, downloadFile, formatDate, monthKey, monthLabel, addMonths, icon, formatCurrency } from "../utils.js";
 import * as sync from "../sync.js";
+import { getMethods, openSignIn } from "./signin.js";
 import * as reports from "./reports.js";
 import * as notes from "./notes.js";
 import { isDemo, storage } from "../demo.js";
@@ -251,17 +252,18 @@ let stopSyncStatus = null;
 
 function syncCard() {
   const body = el("div", {});
+  const signIn = async () => { const methods = await getMethods(); if (methods) openSignIn(methods); else alert("Couldn't reach the server. Check your connection and try again."); };
   const button = (label, onclick, cls = "") => el("button", { class: `btn ${cls}`, onclick }, label);
 
   function draw() {
     body.innerHTML = "";
     const s = sync.getStatus();
     if (!s.enabled) {
-      const row = el("div", { style: "margin-top:10px" }, [button("Continue with Google", sync.signIn, "btn-primary")]);
+      const row = el("div", { style: "margin-top:10px" }, [button("Sign in or create account", signIn, "btn-primary")]);
       body.append(el("p", { class: "hint" }, "Sign in to keep this budget on your phone, laptop and anywhere else you sign in. Without it, your budget stays in this browser."), row);
       const unavailable = (text) => row.replaceChildren(el("p", { class: "hint" }, text));
       if (isDemo) unavailable("Sync is off in the demo.");
-      else sync.isAvailable().then((ok) => { if (!ok) unavailable("Sign-in isn't set up on this server yet. The README explains how."); });
+      else getMethods().then((methods) => { if (!methods) unavailable("Sign-in isn't set up on this server yet. The README explains how."); });
       return;
     }
     body.append(
@@ -273,9 +275,9 @@ function syncCard() {
       ]),
       el("p", { class: "hint" }, s.signedOut
         ? "Your sign-in expired. Your changes are safe on this device and will sync when you sign back in."
-        : "To add another device, open Weal there and sign in with the same Google account."),
+        : "To add another device, open Weal there and sign in to the same account."),
       el("div", { style: "display:flex;gap:8px;margin-top:10px" }, [
-        s.signedOut ? button("Sign in again", sync.signIn, "btn-primary") : button("Sync now", () => sync.pullNow()),
+        s.signedOut ? button("Sign in again", signIn, "btn-primary") : button("Sync now", () => sync.pullNow()),
         button("Sign out", () => {
           if (confirm(`Sign out on this device? Your budget stays here${s.dirty ? ", but the changes you haven't synced won't reach your other devices" : ""}.`)) sync.disconnect();
         }, "btn-danger"),
