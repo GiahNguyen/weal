@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <circle cx="12" cy="12" r="9.3" fill="none" stroke="#2a78d6" stroke-width="2.6"/>
-  <text x="12" y="16.7" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui, sans-serif" fill="#2a78d6" stroke="none">$</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2a78d6">
+  <circle cx="12" cy="12" r="9.3" stroke-width="2.6"/>
+  <path d="M15 9.6C14.6 8.4 13.5 7.7 12 7.7C10.2 7.7 8.9 8.6 8.9 9.9C8.9 11.2 10.2 11.6 12 12C13.8 12.4 15.1 12.8 15.1 14.1C15.1 15.4 13.8 16.3 12 16.3C10.5 16.3 9.4 15.6 9 14.4" stroke-width="2.1"/>
+  <path d="M12 5.9V7.7M12 16.3V18.1" stroke-width="1.5"/>
 </svg>

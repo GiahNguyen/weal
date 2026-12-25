@@ -38,16 +38,15 @@ export function formatCurrency(amount, symbol = "$") {
   return `${sign}${symbol}${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-// Wordmark icon: a coin — a dollar sign inside a ring. Literal on purpose
-// after two abstract attempts (spoked wheel, layered peaks) both got read
-// as something else (a medical star, a car badge, mountains). Uses SVG
-// <text> for the glyph rather than a hand-drawn path, so the browser's own
-// font rendering keeps the $ shape correct at small sizes.
+// The logo: a coin. The $ is drawn as a shape, mirrored around the coin's
+// center (12, 12), so it is centered on every device. As text, its position
+// depended on the font. Keep in step with favicon.svg.
 export function wealLogo(size = 20) {
   const wrap = el("div", { class: "weal-logo", style: `width:${size}px;height:${size}px` });
-  wrap.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%">
-    <circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="2.6"/>
-    <text x="12" y="16.7" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui, sans-serif" fill="currentColor" stroke="none">$</text>
+  wrap.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor">
+    <circle cx="12" cy="12" r="9.3" stroke-width="2.6"/>
+    <path d="M15 9.6C14.6 8.4 13.5 7.7 12 7.7C10.2 7.7 8.9 8.6 8.9 9.9C8.9 11.2 10.2 11.6 12 12C13.8 12.4 15.1 12.8 15.1 14.1C15.1 15.4 13.8 16.3 12 16.3C10.5 16.3 9.4 15.6 9 14.4" stroke-width="2.1"/>
+    <path d="M12 5.9V7.7M12 16.3V18.1" stroke-width="1.5"/>
   </svg>`;
   return wrap;
 }
